@@ -32,7 +32,7 @@ npm test && npm run typecheck && npm run lint
 1. **Database:** run `supabase/migrations/*.sql` on the Supabase project (SQL editor or `supabase db push`).
 2. **Auth:** in Supabase → Authentication → URL configuration, set the Site URL to the production domain and add
    `https://<domain>/auth/callback` to redirect URLs. Enable Google under Providers if you want Google sign-in.
-3. **Vercel env vars:** set everything in `.env.example`. The old `VITE_*` names still work as fallbacks.
+3. **Vercel env vars:** set everything in `.env.example` (`NEXT_PUBLIC_*` names take priority over the old `VITE_*` ones).
    Set the Vercel framework preset to **Next.js**.
 4. **Paddle:** create Starter and Premium prices; set a default payment link (your domain) under Checkout settings;
    create a client-side token and an API key; add a notification destination
