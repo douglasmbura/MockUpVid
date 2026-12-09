@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/LoginForm";
+import { AUTH_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -9,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
+  if (!AUTH_ENABLED) redirect("/");
   return (
     <div className="max-w-md mx-auto py-12">
       <h1 className="text-3xl font-bold tracking-tight mb-2 text-center">Sign in to MockupVid</h1>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Globe, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AUTH_ENABLED } from "@/lib/features";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -84,7 +85,7 @@ export const UrlInput = ({ onSubmit, isLoading, initialUrl = "" }: UrlInputProps
       </form>
       
       <p className="text-center text-sm text-muted-foreground mt-4">
-        Free plan: 3 captures a month. No credit card needed.
+        {AUTH_ENABLED ? "Free plan: 3 captures a month. No credit card needed." : "Free to use. No sign-up needed."}
       </p>
     </motion.div>
   );

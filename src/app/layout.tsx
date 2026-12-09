@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/toaster";
 import { Header } from "@/components/Header";
 import { BackgroundEffects } from "@/components/BackgroundEffects";
+import { AUTH_ENABLED } from "@/lib/features";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -45,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <nav className="flex justify-center gap-6 mb-3" aria-label="Footer">
             <Link href="/" className="hover:text-foreground">Mockup generator</Link>
             <Link href="/pricing" className="hover:text-foreground">Pricing</Link>
-            <Link href="/account" className="hover:text-foreground">Account</Link>
+            {AUTH_ENABLED && <Link href="/account" className="hover:text-foreground">Account</Link>}
           </nav>
           <p>© {new Date().getFullYear()} MockupVid. Generate beautiful website device mockups.</p>
         </footer>

@@ -5,6 +5,7 @@ import { Monitor, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/hooks/use-account";
 import { PLANS } from "@/lib/plans";
+import { AUTH_ENABLED } from "@/lib/features";
 
 export const Header = () => {
   const { user, account, loading } = useAccount();
@@ -32,7 +33,7 @@ export const Header = () => {
             <Link href="/pricing" className="text-muted-foreground hover:text-foreground transition-colors">
               Pricing
             </Link>
-            {loading ? (
+            {!AUTH_ENABLED ? null : loading ? (
               <div className="h-9 w-24" />
             ) : user ? (
               <>
