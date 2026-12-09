@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Crown, Sparkles } from "lucide-react";
-import { initializePaddle, type Paddle } from "@paddle/paddle-js";
+import type { Paddle } from "@paddle/paddle-js";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,7 +17,18 @@ type PaywallDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-const plans = [
+type PlanName = "Free Basic" | "Starter" | "Premium";
+
+type Plan = {
+  name: PlanName;
+  price: string;
+  cadence: string;
+  description: string;
+  features: string[];
+  popular?: boolean;
+};
+
+const plans: Plan[] = [
   {
     name: "Free Basic",
     price: "$0",
@@ -30,46 +41,65 @@ const plans = [
     price: "$9",
     cadence: "/month",
     description: "Everything you need for regular walkthroughs.",
-    features: ["30 captures each month", "Animated videos up to 720p", "Music library"],
+    features: ["30 captures each month", "Animated videos up to 720p (coming soon)", "Music library (coming soon)"],
+    popular: true,
   },
   {
     name: "Premium",
     price: "$29",
     cadence: "/month",
     description: "Ship polished product videos without limits.",
-    features: ["Unlimited captures", "1080p animated videos", "Music library + AI voice-over"],
+    features: ["Unlimited captures", "1080p animated videos (coming soon)", "Music library + AI voice-over (coming soon)"],
   },
 ];
 
-const PRICE_IDS = {
-  Starter: "pri_01m4h3p7wf9p61v2rdrs1g8hxt",
-  Premium: "pri_01m4h3n22hfatt3s6gnb1f0exf",
-} as const;
+// Paddle configuration comes from Vercel env vars so sandbox and live can be switched without code changes.
+// The fallback price IDs are the existing sandbox prices.
+const PADDLE_ENVIRONMENT: "sandbox" | "production" =
+  import.meta.env.VITE_PADDLE_ENVIRONMENT === "production" ? "production" : "sandbox";
+
+const PRICE_IDS: Record<Exclude<PlanName, "Free Basic">, string> = {
+  Starter: import.meta.env.VITE_PADDLE_PRICE_STARTER || "pri_01m4h3p7wf9p61v2rdrs1g8hxt",
+  Premium: import.meta.env.VITE_PADDLE_PRICE_PREMIUM || "pri_01m4h3n22hfatt3s6gnb1f0exf",
+};
 
 export function PaywallDialog({ open, onOpenChange }: PaywallDialogProps) {
   const { toast } = useToast();
-  const [selectedPlan, setSelectedPlan] = useState<"Free Basic" | "Starter" | "Premium">("Starter");
+  const [selectedPlan, setSelectedPlan] = useState<PlanName>("Starter");
   const paddleRef = useRef<Paddle>();
+  const paddleToken = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined;
 
   useEffect(() => {
-    const token = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined;
-    if (!token) return;
+    // Load Paddle only when the pricing dialog is first opened, keeping it out of the initial page load.
+    if (!open || !paddleToken || paddleRef.current) return;
 
     let cancelled = false;
-    initializePaddle({ token, environment: "sandbox" }).then((paddle) => {
-      if (!cancelled) paddleRef.current = paddle;
-    });
+    import("@paddle/paddle-js")
+      .then(({ initializePaddle }) => initializePaddle({ token: paddleToken, environment: PADDLE_ENVIRONMENT }))
+      .then((paddle) => {
+        if (!cancelled && paddle) paddleRef.current = paddle;
+      })
+      .catch((error) => console.error("Failed to initialize Paddle:", error));
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [open, paddleToken]);
 
   const handleCheckout = () => {
     if (selectedPlan === "Free Basic") return;
 
     const priceId = PRICE_IDS[selectedPlan];
     const paddle = paddleRef.current;
+    if (!paddleToken) {
+      console.error("VITE_PADDLE_CLIENT_TOKEN is not set; checkout is unavailable.");
+      toast({
+        title: "Checkout unavailable",
+        description: "Payments aren't set up yet. Please try again later.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (!paddle) {
       toast({
         title: "Checkout is loading",

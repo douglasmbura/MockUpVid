@@ -27,9 +27,9 @@ export const Header = ({ onPricing }: HeaderProps) => {
               </div>
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">
+              <div className="text-xl font-bold tracking-tight">
                 <span className="gradient-text">MockupVid</span>
-              </h1>
+              </div>
               <p className="text-xs text-muted-foreground">Video Mockup Generator</p>
             </div>
           </div>

@@ -5,8 +5,6 @@ import { Button } from "@/components/ui/button";
 import { DeviceFrame } from "./DeviceFrame";
 import { DeviceColorTheme } from "./DeviceColorPicker";
 import { ImagePreviewModal } from "./ImagePreviewModal";
-import html2canvas from "html2canvas";
-import JSZip from "jszip";
 import { useToast } from "@/hooks/use-toast";
 
 interface NavigationCarouselProps {
@@ -45,7 +43,7 @@ export const NavigationCarousel = ({
     
     setIsCapturing(true);
     try {
-      const canvas = await html2canvas(frameRef.current, {
+      const canvas = await (await import("html2canvas")).default(frameRef.current, {
         backgroundColor: null,
         scale: 2,
         useCORS: true,
@@ -101,7 +99,7 @@ export const NavigationCarousel = ({
       await new Promise((resolve) => setTimeout(resolve, 800));
 
       try {
-        const canvas = await html2canvas(frameRef.current, {
+        const canvas = await (await import("html2canvas")).default(frameRef.current, {
           backgroundColor: null,
           scale: 2,
           useCORS: true,
@@ -137,7 +135,7 @@ export const NavigationCarousel = ({
 
     setIsDownloadingAll(true);
     try {
-      const zip = new JSZip();
+      const zip = new (await import("jszip")).default();
       
       for (const [index, dataUrl] of snapshotEntries) {
         const response = await fetch(dataUrl);

@@ -329,7 +329,7 @@ const Index = () => {
 
       {/* Footer */}
       <footer className="relative z-10 py-8 text-center text-sm text-muted-foreground border-t border-border/50">
-        <p>© 2024 MockupVid. Generate beautiful website device mockups.</p>
+        <p>© {new Date().getFullYear()} MockupVid. Generate beautiful website device mockups.</p>
       </footer>
     </div>
   );
