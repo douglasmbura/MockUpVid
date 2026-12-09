@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, useRef, forwardRef, useImperativeHandle } from "react";
 import { motion } from "framer-motion";
 import { DeviceFrame } from "./DeviceFrame";

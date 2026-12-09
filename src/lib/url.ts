@@ -1,0 +1,27 @@
+/**
+ * Normalises a user-supplied URL and rejects anything that isn't a public http(s) site.
+ * Returns null when the URL is not acceptable.
+ */
+export function normalizePublicUrl(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  let value = input.trim();
+  if (!value || value.length > 2048) return null;
+  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (url.username || url.password) return null;
+
+  const host = url.hostname.toLowerCase();
+  if (!host.includes(".") || host.endsWith(".local") || host.endsWith(".internal") || host === "localhost") return null;
+  // Block literal private, loopback and link-local IPv4/IPv6 addresses.
+  if (/^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return null;
+  if (host.startsWith("[")) return null;
+
+  return url.toString();
+}

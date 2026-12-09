@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { LoginForm } from "@/components/LoginForm";
+
+export const metadata: Metadata = {
+  title: "Sign in",
+  robots: { index: false, follow: true },
+  alternates: { canonical: "/login" },
+};
+
+export default function LoginPage() {
+  return (
+    <div className="max-w-md mx-auto py-12">
+      <h1 className="text-3xl font-bold tracking-tight mb-2 text-center">Sign in to MockupVid</h1>
+      <p className="text-muted-foreground text-center mb-8">Free plan includes 3 captures a month. No credit card needed.</p>
+      <Suspense>
+        <LoginForm />
+      </Suspense>
+    </div>
+  );
+}
