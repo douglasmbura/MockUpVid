@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, useRef, forwardRef, useImperativeHandle } from "react";
 import { motion } from "framer-motion";
 import { DeviceFrame } from "./DeviceFrame";
@@ -9,8 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import html2canvas from "html2canvas";
-import JSZip from "jszip";
 
 interface NavigationPage {
   url: string;
@@ -59,7 +59,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
         if (!element) continue;
 
         try {
-          const canvas = await html2canvas(element, {
+          const canvas = await (await import("html2canvas")).default(element, {
             backgroundColor: null,
             scale: 2,
             useCORS: true,
@@ -119,7 +119,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
       setDownloadProgress(0);
 
       try {
-        const zip = new JSZip();
+        const zip = new (await import("jszip")).default();
 
         for (let i = 0; i < snapshots.length; i++) {
           const [type, dataUrl] = snapshots[i];

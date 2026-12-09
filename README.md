@@ -1,73 +1,42 @@
-# Welcome to your Lovable project
+# MockupVid
 
-## Project info
+Turn any website into device mockups (mobile, tablet, laptop, desktop) with automatic page navigation and PNG export.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+**Stack:** Next.js 16 (App Router) on Vercel · Supabase (Auth + Postgres) · Paddle Billing · Firecrawl for captures · Tailwind + shadcn/ui.
 
-## How can I edit this code?
-
-There are several ways of editing your application.
-
-**Use Lovable**
-
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
+## Local development
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+npm install
+cp .env.example .env.local   # fill in the values
+npm run dev                  # http://localhost:3000
+npm test && npm run typecheck && npm run lint
 ```
 
-**Edit a file directly in GitHub**
+## How it fits together
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+| Piece | Where |
+| --- | --- |
+| Marketing pages (server-rendered for SEO) | `src/app/page.tsx`, `src/app/pricing` |
+| Capture tool (client) | `src/components/MockupTool.tsx` |
+| Capture API (auth + monthly credits) | `src/app/api/capture`, `src/app/api/navigate`, `src/lib/firecrawl.ts` |
+| Sign-in (email magic link, Google) | `src/app/login`, `src/app/auth/*`, `src/proxy.ts` |
+| Plans and limits | `src/lib/plans.ts` |
+| Paddle checkout | `src/components/PricingPlans.tsx` |
+| Paddle webhook → plan activation | `src/app/api/paddle/webhook`, `src/lib/billing.ts` |
+| Billing portal | `src/app/api/billing/portal` |
+| Database schema | `supabase/migrations/` |
 
-**Use GitHub Codespaces**
+## Going live checklist
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+1. **Database:** run `supabase/migrations/*.sql` on the Supabase project (SQL editor or `supabase db push`).
+2. **Auth:** in Supabase → Authentication → URL configuration, set the Site URL to the production domain and add
+   `https://<domain>/auth/callback` to redirect URLs. Enable Google under Providers if you want Google sign-in.
+3. **Vercel env vars:** set everything in `.env.example` (`NEXT_PUBLIC_*` names take priority over the old `VITE_*` ones).
+   Set the Vercel framework preset to **Next.js**.
+4. **Paddle:** create Starter and Premium prices; set a default payment link (your domain) under Checkout settings;
+   create a client-side token and an API key; add a notification destination
+   `https://<domain>/api/paddle/webhook` for `subscription.*` and `transaction.completed`, and copy its secret key
+   into `PADDLE_WEBHOOK_SECRET`. Do this in sandbox first, then repeat in live and set `NEXT_PUBLIC_PADDLE_ENV=production`.
+5. **Firecrawl:** set `FIRECRAWL_API_KEY` in Vercel. The old public Supabase edge functions in `supabase/functions`
+   are no longer used by the app and should be deleted or locked down so nobody can spend Firecrawl credits through them.

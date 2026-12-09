@@ -1,72 +1,63 @@
-import { motion } from "framer-motion";
-import { Monitor, Smartphone, Tablet, Laptop } from "lucide-react";
+"use client";
+
+import Link from "next/link";
+import { Monitor, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAccount } from "@/hooks/use-account";
+import { PLANS } from "@/lib/plans";
 
-type HeaderProps = {
-  onPricing: () => void;
-};
+export const Header = () => {
+  const { user, account, loading } = useAccount();
 
-export const Header = ({ onPricing }: HeaderProps) => {
   return (
-    <motion.header
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="relative z-10"
-    >
+    <header className="relative z-10">
       <div className="container mx-auto px-4 py-6">
-        <div className="flex items-center justify-between">
-          {/* Logo */}
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary/50 flex items-center justify-center glow">
-                <div className="flex items-center gap-0.5">
-                  <Smartphone className="w-3 h-3 text-primary-foreground" />
-                  <Monitor className="w-4 h-4 text-primary-foreground" />
-                </div>
+        <nav className="flex items-center justify-between gap-4" aria-label="Main">
+          <Link href="/" className="flex items-center gap-3" aria-label="MockupVid home">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-primary/50 flex items-center justify-center glow">
+              <div className="flex items-center gap-0.5">
+                <Smartphone className="w-3 h-3 text-primary-foreground" aria-hidden />
+                <Monitor className="w-4 h-4 text-primary-foreground" aria-hidden />
               </div>
             </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">
+            <div className="hidden sm:block">
+              <div className="text-xl font-bold tracking-tight">
                 <span className="gradient-text">MockupVid</span>
-              </h1>
-              <p className="text-xs text-muted-foreground">Video Mockup Generator</p>
+              </div>
+              <p className="text-xs text-muted-foreground">Website mockup generator</p>
             </div>
-          </div>
+          </Link>
 
-          <Button variant="outline" size="sm" onClick={onPricing} className="mr-4 border-primary/40 hover:bg-primary/10">
-            Upgrade
-          </Button>
-
-          {/* Device icons */}
-          <div className="hidden md:flex items-center gap-4 text-muted-foreground">
-            <motion.div
-              whileHover={{ scale: 1.1, color: "hsl(174 72% 56%)" }}
-              className="p-2 rounded-lg hover:bg-secondary/50 transition-colors cursor-pointer"
-            >
-              <Smartphone className="w-5 h-5" />
-            </motion.div>
-            <motion.div
-              whileHover={{ scale: 1.1, color: "hsl(174 72% 56%)" }}
-              className="p-2 rounded-lg hover:bg-secondary/50 transition-colors cursor-pointer"
-            >
-              <Tablet className="w-5 h-5" />
-            </motion.div>
-            <motion.div
-              whileHover={{ scale: 1.1, color: "hsl(174 72% 56%)" }}
-              className="p-2 rounded-lg hover:bg-secondary/50 transition-colors cursor-pointer"
-            >
-              <Laptop className="w-5 h-5" />
-            </motion.div>
-            <motion.div
-              whileHover={{ scale: 1.1, color: "hsl(174 72% 56%)" }}
-              className="p-2 rounded-lg hover:bg-secondary/50 transition-colors cursor-pointer"
-            >
-              <Monitor className="w-5 h-5" />
-            </motion.div>
+          <div className="flex items-center gap-2 sm:gap-4 text-sm">
+            <Link href="/pricing" className="text-muted-foreground hover:text-foreground transition-colors">
+              Pricing
+            </Link>
+            {loading ? (
+              <div className="h-9 w-24" />
+            ) : user ? (
+              <>
+                {account && (
+                  <span className="hidden md:inline text-xs text-muted-foreground">
+                    {PLANS[account.plan].name} · {account.used}/{account.plan === "premium" ? "∞" : account.limit} this month
+                  </span>
+                )}
+                <Button asChild variant="outline" size="sm" className="border-primary/40 hover:bg-primary/10">
+                  <Link href="/account">Account</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className="text-muted-foreground hover:text-foreground transition-colors">
+                  Sign in
+                </Link>
+                <Button asChild size="sm">
+                  <Link href="/login">Start free</Link>
+                </Button>
+              </>
+            )}
           </div>
-        </div>
+        </nav>
       </div>
-    </motion.header>
+    </header>
   );
 };

@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Globe, ArrowRight, Loader2 } from "lucide-react";
@@ -14,11 +16,12 @@ import {
 interface UrlInputProps {
   onSubmit: (url: string) => void;
   isLoading?: boolean;
+  initialUrl?: string;
 }
 
-export const UrlInput = ({ onSubmit, isLoading }: UrlInputProps) => {
-  const [protocol, setProtocol] = useState("https://");
-  const [url, setUrl] = useState("");
+export const UrlInput = ({ onSubmit, isLoading, initialUrl = "" }: UrlInputProps) => {
+  const [protocol, setProtocol] = useState(initialUrl.startsWith("http://") ? "http://" : "https://");
+  const [url, setUrl] = useState(initialUrl.replace(/^https?:\/\//i, ""));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +58,9 @@ export const UrlInput = ({ onSubmit, isLoading }: UrlInputProps) => {
               type="text"
               placeholder="www.example.com"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => setUrl(e.target.value.replace(/^https?:\/\//i, ""))}
+              aria-label="Website URL"
+              inputMode="url"
               className="flex-1 border-0 bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:ring-0 text-lg"
             />
             
@@ -79,7 +84,7 @@ export const UrlInput = ({ onSubmit, isLoading }: UrlInputProps) => {
       </form>
       
       <p className="text-center text-sm text-muted-foreground mt-4">
-        Enter a website URL to capture screenshots and generate a video mockup
+        Free plan: 3 captures a month. No credit card needed.
       </p>
     </motion.div>
   );

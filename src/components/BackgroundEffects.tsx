@@ -1,4 +1,19 @@
+"use client";
+
 import { motion } from "framer-motion";
+
+// Fixed pseudo-random positions so server and client render the same markup (no hydration mismatch).
+const seeded = (i: number, salt: number) => {
+  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+const PARTICLES = Array.from({ length: 20 }, (_, i) => ({
+  left: seeded(i, 1) * 100,
+  top: seeded(i, 2) * 100,
+  duration: 3 + seeded(i, 3) * 2,
+  delay: seeded(i, 4) * 2,
+}));
 
 export const BackgroundEffects = () => {
   return (
@@ -49,22 +64,22 @@ export const BackgroundEffects = () => {
       />
 
       {/* Floating particles */}
-      {[...Array(20)].map((_, i) => (
+      {PARTICLES.map((p, i) => (
         <motion.div
           key={i}
           className="absolute w-1 h-1 rounded-full bg-primary/30"
           style={{
-            left: `${Math.random() * 100}%`,
-            top: `${Math.random() * 100}%`,
+            left: `${p.left}%`,
+            top: `${p.top}%`,
           }}
           animate={{
             y: [0, -30, 0],
             opacity: [0.3, 0.6, 0.3],
           }}
           transition={{
-            duration: 3 + Math.random() * 2,
+            duration: p.duration,
             repeat: Infinity,
-            delay: Math.random() * 2,
+            delay: p.delay,
             ease: "easeInOut",
           }}
         />
