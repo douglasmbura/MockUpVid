@@ -12,7 +12,11 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_PADDLE_ENV: env("NEXT_PUBLIC_PADDLE_ENV", "VITE_PADDLE_ENVIRONMENT"),
     NEXT_PUBLIC_PADDLE_PRICE_STARTER: env("NEXT_PUBLIC_PADDLE_PRICE_STARTER", "VITE_PADDLE_PRICE_STARTER"),
     NEXT_PUBLIC_PADDLE_PRICE_PREMIUM: env("NEXT_PUBLIC_PADDLE_PRICE_PREMIUM", "VITE_PADDLE_PRICE_PREMIUM"),
-    NEXT_PUBLIC_SITE_URL: env("NEXT_PUBLIC_SITE_URL") || "https://auto-walkthrough-hero.vercel.app",
+    // Canonical site URL: explicit setting, else the Vercel production domain, else the original deployment.
+    NEXT_PUBLIC_SITE_URL:
+      env("NEXT_PUBLIC_SITE_URL") ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
+      "https://mock-up-vid-f8gw.vercel.app",
   },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
