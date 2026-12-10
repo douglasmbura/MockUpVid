@@ -8,6 +8,7 @@ import { MockupPreview, type MockupPreviewHandle } from "@/components/MockupPrev
 import { SnapshotControls } from "@/components/SnapshotControls";
 import { ProgressBar } from "@/components/ProgressBar";
 import { PaywallDialog } from "@/components/PaywallDialog";
+import { VideoMaker } from "@/components/VideoMaker";
 import { useToast } from "@/hooks/use-toast";
 
 type Screenshots = { mobile?: string; tablet?: string; laptop?: string; desktop?: string };
@@ -56,9 +57,11 @@ export function MockupTool() {
   const [screenshots, setScreenshots] = useState<Screenshots>({});
   const [navigationPages, setNavigationPages] = useState<NavigationPage[]>([]);
   const [paywallReason, setPaywallReason] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(initialUrl ? initialUrl : null);
 
   const handleSubmit = useCallback(
     async (submittedUrl: string) => {
+      setVideoUrl(submittedUrl);
       setIsLoading(true);
       setHasSubmitted(true);
       setProgress(5);
@@ -173,6 +176,15 @@ export function MockupTool() {
           </motion.section>
         )}
       </AnimatePresence>
+
+      {videoUrl && (
+        <VideoMaker
+          key={videoUrl}
+          url={videoUrl}
+          onAuthRequired={() => router.push(`/login?next=${encodeURIComponent(`/?url=${encodeURIComponent(videoUrl)}`)}`)}
+          onLimit={(msg) => setPaywallReason(msg)}
+        />
+      )}
 
       {hasSubmitted && (
         <div>

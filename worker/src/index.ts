@@ -1,0 +1,99 @@
+import { hostname } from "node:os";
+import { readFile } from "node:fs/promises";
+import { createClient } from "@supabase/supabase-js";
+import { runJob, type JobInput } from "./pipeline.js";
+import { getBundle } from "./render.js";
+
+const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!url || !key) {
+  console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
+  process.exit(1);
+}
+const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const WORKER_ID = `${hostname()}-${process.pid}`;
+const BUCKET = process.env.RENDERS_BUCKET || "renders";
+const POLL_MS = Number(process.env.POLL_INTERVAL_MS) || 1500;
+const JOB_TIMEOUT_MS = Number(process.env.JOB_TIMEOUT_MS) || 5 * 60 * 1000;
+
+async function upload(path: string, file: string, contentType: string): Promise<string> {
+  const body = await readFile(file);
+  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType, upsert: true, cacheControl: "31536000" });
+  if (error) throw new Error(`Upload failed for ${path}: ${error.message}`);
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+function progressReporter(id: string) {
+  let last = 0;
+  let pending: Record<string, unknown> | null = null;
+  const flush = async () => {
+    if (!pending) return;
+    const patch = pending;
+    pending = null;
+    await supabase.from("render_jobs").update({ ...patch, heartbeat_at: new Date().toISOString() }).eq("id", id);
+  };
+  return {
+    report: (progress: number, stage: string, status?: string) => {
+      pending = { progress: Math.max(1, Math.min(99, Math.round(progress))), stage, ...(status ? { status } : {}) };
+      if (Date.now() - last > 700) {
+        last = Date.now();
+        void flush();
+      }
+    },
+    flush,
+  };
+}
+
+async function processNext(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("claim_render_job", { p_worker_id: WORKER_ID });
+  if (error) {
+    console.error("claim failed:", error.message);
+    return false;
+  }
+  const job = (data as JobInput[] | null)?.[0];
+  if (!job) return false;
+
+  const started = Date.now();
+  console.log(`[${job.id}] ${job.url} style=${job.style} aspect=${job.aspect}`);
+  const progress = progressReporter(job.id);
+  try {
+    const result = await Promise.race([
+      runJob(job, upload, progress.report),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Rendering took too long.")), JOB_TIMEOUT_MS)),
+    ]);
+    await progress.flush();
+    await supabase
+      .from("render_jobs")
+      .update({ status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, finished_at: new Date().toISOString() })
+      .eq("id", job.id);
+    console.log(`[${job.id}] done in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[${job.id}] failed:`, message);
+    await progress.flush();
+    await supabase
+      .from("render_jobs")
+      .update({ status: "failed", stage: "Failed", error: message.slice(0, 300), finished_at: new Date().toISOString() })
+      .eq("id", job.id);
+  }
+  return true;
+}
+
+async function main() {
+  console.log(`Worker ${WORKER_ID} starting; bundling video templates...`);
+  await getBundle();
+  console.log("Ready. Waiting for jobs.");
+  let stopping = false;
+  process.on("SIGTERM", () => (stopping = true));
+  process.on("SIGINT", () => (stopping = true));
+  while (!stopping) {
+    const worked = await processNext().catch((e) => {
+      console.error("worker loop error:", e);
+      return false;
+    });
+    if (!worked) await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+  console.log("Worker stopped.");
+}
+
+void main();

@@ -56,6 +56,42 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["subscriptions"]["Insert"]>;
         Relationships: [];
       };
+      render_jobs: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          visitor_hash: string | null;
+          url: string;
+          style: string;
+          aspect: string;
+          watermark: boolean;
+          status: string;
+          progress: number;
+          stage: string | null;
+          error: string | null;
+          title: string | null;
+          outputs: Json;
+          is_public: boolean;
+          attempts: number;
+          worker_id: string | null;
+          created_at: string;
+          started_at: string | null;
+          heartbeat_at: string | null;
+          finished_at: string | null;
+        };
+        Insert: {
+          url: string;
+          style?: string;
+          aspect?: string;
+          watermark?: boolean;
+          user_id?: string | null;
+          visitor_hash?: string | null;
+          status?: string;
+          is_public?: boolean;
+        };
+        Update: Partial<Database["public"]["Tables"]["render_jobs"]["Row"]>;
+        Relationships: [];
+      };
       guest_usage: {
         Row: { id: number; visitor_hash: string; url: string; created_at: string };
         Insert: { visitor_hash: string; url: string; created_at?: string };

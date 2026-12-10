@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isBlockedUrl, normalizePublicUrl } from "@/lib/url";
+import { jsonError } from "@/lib/api-errors";
+import { chargeCapture } from "@/lib/credits";
+import { verifyTurnstile } from "@/lib/turnstile";
+import { isVideoAspect, isVideoStyle } from "@/lib/videos";
+
+export const runtime = "nodejs";
+
+const MAX_ACTIVE_PER_VISITOR = 2;
+const MAX_QUEUE = Number(process.env.MAX_RENDER_QUEUE) || 40;
+const ACTIVE = ["queued", "capturing", "rendering", "uploading"];
+
+/** Queues a walkthrough video for the render worker. */
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => ({}));
+  const url = normalizePublicUrl(body?.url);
+  if (!url) return jsonError(400, "Enter a valid public website URL.");
+  if (isBlockedUrl(url)) return jsonError(403, "This website can't be captured.");
+  const style = isVideoStyle(body?.style) ? body.style : "aurora";
+  const aspect = isVideoAspect(body?.aspect) ? body.aspect : "16:9";
+
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  if (!(await verifyTurnstile(body?.turnstileToken, ip))) {
+    return jsonError(403, "Please complete the human check and try again.", { code: "turnstile" });
+  }
+
+  const admin = createAdminClient();
+
+  // Keep the queue bounded so a burst can't run up compute costs.
+  const { count: queued } = await admin.from("render_jobs").select("id", { count: "exact", head: true }).eq("status", "queued");
+  if ((queued ?? 0) >= MAX_QUEUE) return jsonError(503, "We're rendering a lot of videos right now. Please try again in a few minutes.");
+
+  const charged = await chargeCapture(request, url);
+  if ("response" in charged) return charged.response;
+  const { credit } = charged;
+
+  const mine = credit.userId
+    ? admin.from("render_jobs").select("id", { count: "exact", head: true }).eq("user_id", credit.userId)
+    : admin.from("render_jobs").select("id", { count: "exact", head: true }).eq("visitor_hash", credit.visitor);
+  const { count: active } = await mine.in("status", ACTIVE);
+  if ((active ?? 0) >= MAX_ACTIVE_PER_VISITOR) {
+    await credit.refund();
+    return jsonError(429, "You already have videos rendering. Please wait for them to finish.");
+  }
+
+  const watermark = credit.plan === "guest" || credit.plan === "free";
+  const { data, error } = await admin
+    .from("render_jobs")
+    .insert({ url, style, aspect, watermark, user_id: credit.userId, visitor_hash: credit.visitor })
+    .select("id")
+    .single();
+  if (error || !data) {
+    console.error("render job insert failed", error);
+    await credit.refund();
+    return jsonError(500, "Could not start your video. Please try again.");
+  }
+  return NextResponse.json({ success: true, id: data.id, usage: credit.usage });
+}

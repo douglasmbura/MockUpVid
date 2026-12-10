@@ -25,3 +25,13 @@ export function normalizePublicUrl(input: unknown): string | null {
 
   return url.toString();
 }
+
+/** Domains that may not be captured: URL_BLOCKLIST env (comma-separated), matching subdomains too. */
+export function isBlockedUrl(url: string): boolean {
+  const host = new URL(url).hostname.toLowerCase();
+  return (process.env.URL_BLOCKLIST ?? "")
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean)
+    .some((d) => host === d || host.endsWith(`.${d}`));
+}
