@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useAccount } from "@/hooks/use-account";
+import { AUTH_ENABLED } from "@/lib/features";
 import { PADDLE_PRICE_IDS, PLAN_ORDER, PLANS, type PlanId } from "@/lib/plans";
 
 const PADDLE_TOKEN = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
@@ -61,6 +62,11 @@ export function PricingPlans({ returnTo = "/pricing", compact }: PricingPlansPro
   }, [refresh, router, toast]);
 
   const choose = async (plan: PlanId) => {
+    if (!AUTH_ENABLED) {
+      // Sign-in is switched off: everything is free for now and paid plans aren't on sale.
+      if (plan === "free") router.push("/");
+      return;
+    }
     if (plan === "free") {
       router.push(user ? "/" : `/login?next=${encodeURIComponent("/")}`);
       return;
@@ -98,6 +104,7 @@ export function PricingPlans({ returnTo = "/pricing", compact }: PricingPlansPro
   };
 
   const label = (plan: PlanId) => {
+    if (!AUTH_ENABLED) return plan === "free" ? "Use it free" : "Coming soon";
     if (loading) return "Loading...";
     if (plan === currentPlan && user) return "Current plan";
     if (plan === "free") return user ? "Start capturing" : "Get started free";
@@ -141,7 +148,7 @@ export function PricingPlans({ returnTo = "/pricing", compact }: PricingPlansPro
             <Button
               className="mt-auto w-full"
               variant={plan.popular ? "default" : "outline"}
-              disabled={loading || isCurrent || pending !== null}
+              disabled={AUTH_ENABLED ? loading || isCurrent || pending !== null : id !== "free"}
               onClick={() => choose(id)}
             >
               {pending === id ? <Loader2 className="h-4 w-4 animate-spin" /> : label(id)}

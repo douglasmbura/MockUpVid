@@ -4,6 +4,7 @@ import { FeatureCard } from "@/components/FeatureCard";
 import { MockupTool } from "@/components/MockupTool";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { PLANS, PLAN_ORDER } from "@/lib/plans";
+import { AUTH_ENABLED } from "@/lib/features";
 
 const features = [
   {
@@ -35,7 +36,9 @@ const faqs = [
   },
   {
     q: "Is MockupVid free?",
-    a: `Yes. The Free plan includes ${PLANS.free.monthlyCaptures} captures each month with PNG export. Paid plans add more captures and multi-page walkthroughs.`,
+    a: AUTH_ENABLED
+      ? `Yes. The Free plan includes ${PLANS.free.monthlyCaptures} captures each month with PNG export. Paid plans add more captures and multi-page walkthroughs.`
+      : "Yes. You can capture websites, generate device mockups and export PNGs for free, with no sign-up.",
   },
   {
     q: "Which devices are supported?",

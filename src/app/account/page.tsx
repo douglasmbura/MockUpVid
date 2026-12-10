@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { getAccountSummary } from "@/lib/account";
 import { PLANS, isUnlimited } from "@/lib/plans";
+import { AUTH_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function AccountPage({
 }: {
   searchParams: Promise<{ upgraded?: string; billing?: string }>;
 }) {
+  if (!AUTH_ENABLED) redirect("/");
   const params = await searchParams;
   const supabase = await createClient();
   const {

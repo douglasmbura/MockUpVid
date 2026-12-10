@@ -27,6 +27,17 @@ npm test && npm run typecheck && npm run lint
 | Billing portal | `src/app/api/billing/portal` |
 | Database schema | `supabase/migrations/` |
 
+## Sign-in switch (guest mode)
+
+Sign-in is **off** by default: anyone can use every feature without an account, and the
+login, account and checkout screens are hidden. To stop abuse of the Firecrawl budget, guests are limited to
+`GUEST_CAPTURES_PER_VISITOR_PER_DAY` captures per IP address (default 5) and `GUEST_CAPTURES_TOTAL_PER_DAY`
+for all guests together (default 200), counted per UTC day. Limits are stored in `guest_usage`
+(`supabase/migrations/20261209200000_guest_usage.sql`); if that migration hasn't been run, the app falls back
+to weaker per-server counters.
+
+To require sign-in and turn plans and payments on, set `NEXT_PUBLIC_AUTH_ENABLED=true` in Vercel and redeploy.
+
 ## Going live checklist
 
 1. **Database:** run `supabase/migrations/*.sql` on the Supabase project (SQL editor or `supabase db push`).

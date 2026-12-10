@@ -74,6 +74,11 @@ export function MockupTool() {
           router.push(`/login?next=${encodeURIComponent(`/?url=${encodeURIComponent(submittedUrl)}`)}`);
           return;
         }
+        if (capture.status === 429) {
+          setHasSubmitted(false);
+          toast({ title: "Daily limit reached", description: capture.data.error, variant: "destructive" });
+          return;
+        }
         if (capture.status === 402) {
           setHasSubmitted(false);
           setPaywallReason("You've used all your captures this month.");

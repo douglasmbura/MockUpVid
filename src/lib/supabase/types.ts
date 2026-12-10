@@ -56,6 +56,12 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["subscriptions"]["Insert"]>;
         Relationships: [];
       };
+      guest_usage: {
+        Row: { id: number; visitor_hash: string; url: string; created_at: string };
+        Insert: { visitor_hash: string; url: string; created_at?: string };
+        Update: Partial<Database["public"]["Tables"]["guest_usage"]["Insert"]>;
+        Relationships: [];
+      };
       usage_events: {
         Row: { id: number; user_id: string; kind: string; url: string; created_at: string };
         Insert: { user_id: string; kind?: string; url: string; created_at?: string };
@@ -65,6 +71,10 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      consume_guest_capture: {
+        Args: { p_visitor_hash: string; p_url: string; p_per_visitor: number; p_total: number };
+        Returns: Json;
+      };
       consume_capture: {
         Args: { p_user_id: string; p_url: string; p_limit: number };
         Returns: Json;

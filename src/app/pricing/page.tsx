@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PricingPlans } from "@/components/PricingPlans";
+import { AUTH_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -13,7 +14,9 @@ export default function PricingPage() {
       <div className="text-center mb-12">
         <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">Simple pricing</h1>
         <p className="text-muted-foreground max-w-xl mx-auto">
-          Start free. Upgrade when you need more captures. Cancel anytime; billing and sales tax are handled securely by Paddle.
+          {AUTH_ENABLED
+            ? "Start free. Upgrade when you need more captures. Cancel anytime; billing and sales tax are handled securely by Paddle."
+            : "MockupVid is free to use right now, with no sign-up. Paid plans with higher limits are coming soon."}
         </p>
       </div>
       <PricingPlans />
