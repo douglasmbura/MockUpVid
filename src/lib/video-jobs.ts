@@ -1,0 +1,43 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { VideoJob } from "@/lib/videos";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Public view of a render job (no visitor or user identifiers). */
+export async function getVideoJob(id: string): Promise<VideoJob | null> {
+  if (!UUID.test(id)) return null;
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("render_jobs")
+    .select("id, url, style, aspect, status, progress, stage, error, title, outputs, watermark, is_public, created_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data || !data.is_public) return null;
+
+  let queuePosition: number | undefined;
+  if (data.status === "queued") {
+    const { count } = await admin
+      .from("render_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "queued")
+      .lt("created_at", data.created_at);
+    queuePosition = (count ?? 0) + 1;
+  }
+
+  return {
+    id: data.id,
+    url: data.url,
+    style: data.style as VideoJob["style"],
+    aspect: data.aspect as VideoJob["aspect"],
+    status: data.status as VideoJob["status"],
+    progress: data.progress,
+    stage: data.stage,
+    error: data.error,
+    title: data.title,
+    outputs: (data.outputs ?? {}) as VideoJob["outputs"],
+    watermark: data.watermark,
+    queuePosition,
+    createdAt: data.created_at,
+  };
+}
