@@ -16,6 +16,20 @@ const BUCKET = process.env.RENDERS_BUCKET || "renders";
 const POLL_MS = Number(process.env.POLL_INTERVAL_MS) || 1500;
 const JOB_TIMEOUT_MS = Number(process.env.JOB_TIMEOUT_MS) || 5 * 60 * 1000;
 
+// Idle heartbeat so the app's /api/health can see this worker. Never fatal: the table is optional.
+const status = { jobsDone: 0, lastError: null as string | null };
+const startedAt = new Date().toISOString();
+async function beat() {
+  const { error } = await supabase.from("worker_heartbeats").upsert({
+    id: WORKER_ID,
+    started_at: startedAt,
+    last_seen: new Date().toISOString(),
+    jobs_done: status.jobsDone,
+    last_error: status.lastError,
+  });
+  if (error) console.warn("heartbeat failed:", error.message);
+}
+
 async function upload(path: string, file: string, contentType: string): Promise<string> {
   const body = await readFile(file);
   const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType, upsert: true, cacheControl: "31536000" });
@@ -48,6 +62,7 @@ async function processNext(): Promise<boolean> {
   const { data, error } = await supabase.rpc("claim_render_job", { p_worker_id: WORKER_ID });
   if (error) {
     console.error("claim failed:", error.message);
+    status.lastError = `claim failed: ${error.message}`.slice(0, 300);
     return false;
   }
   const job = (data as JobInput[] | null)?.[0];
@@ -66,10 +81,12 @@ async function processNext(): Promise<boolean> {
       .from("render_jobs")
       .update({ status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, finished_at: new Date().toISOString() })
       .eq("id", job.id);
+    status.jobsDone += 1;
     console.log(`[${job.id}] done in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[${job.id}] failed:`, message);
+    status.lastError = `job failed: ${message}`.slice(0, 300);
     await progress.flush();
     await supabase
       .from("render_jobs")
@@ -80,8 +97,17 @@ async function processNext(): Promise<boolean> {
 }
 
 async function main() {
-  console.log(`Worker ${WORKER_ID} starting; bundling video templates...`);
-  await getBundle();
+  console.log(`Worker ${WORKER_ID} starting; connecting to ${url}`);
+  await beat();
+  const timer = setInterval(() => void beat(), 15_000);
+  console.log("Bundling video templates...");
+  try {
+    await getBundle();
+  } catch (err) {
+    status.lastError = `bundle failed: ${err instanceof Error ? err.message : String(err)}`.slice(0, 300);
+    await beat();
+    throw err;
+  }
   console.log("Ready. Waiting for jobs.");
   let stopping = false;
   process.on("SIGTERM", () => (stopping = true));
@@ -93,6 +119,7 @@ async function main() {
     });
     if (!worked) await new Promise((r) => setTimeout(r, POLL_MS));
   }
+  clearInterval(timer);
   console.log("Worker stopped.");
 }
 
