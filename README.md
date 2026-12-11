@@ -40,7 +40,7 @@ To require sign-in and turn plans and payments on, set `NEXT_PUBLIC_AUTH_ENABLED
 
 ## Going live checklist
 
-1. **Database:** run `supabase/migrations/*.sql` on the Supabase project (SQL editor or `supabase db push`).
+1. **Database:** run every file in `supabase/migrations/` in name order on the Supabase project (SQL editor or `supabase db push`). Newer Supabase projects need `20261211100000_table_grants.sql`, or every query fails with "permission denied". Open `/api/health` after deploying to check the setup.
 2. **Auth:** in Supabase → Authentication → URL configuration, set the Site URL to the production domain and add
    `https://<domain>/auth/callback` to redirect URLs. Enable Google under Providers if you want Google sign-in.
 3. **Vercel env vars:** set everything in `.env.example` (`NEXT_PUBLIC_*` names take priority over the old `VITE_*` ones).
