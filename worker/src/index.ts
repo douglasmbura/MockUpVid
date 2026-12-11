@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { runJob, type JobInput } from "./pipeline.js";
 import { getBundle } from "./render.js";
 import { describeError, normalizeSupabaseUrl } from "./config.js";
-import { gb, memoryLimitBytes, memoryReport } from "./memory.js";
+import { gb, memoryLimitBytes, memoryReport, renderConcurrency } from "./memory.js";
 
 const configured = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -120,7 +120,7 @@ async function main() {
   else console.log(`Database connected: ${check.count ?? 0} video(s) waiting.`);
   await beat();
   const timer = setInterval(() => void beat(), 15_000);
-  console.log(memoryReport());
+  console.log(`${memoryReport()}; rendering with ${renderConcurrency()} browser tab(s)`);
   if (memoryLimitBytes() < 3.5 * 1024 ** 3) {
     console.warn(
       `Only ${gb(memoryLimitBytes())} of memory: rendering needs about 4 GB and may be killed. ` +

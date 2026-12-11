@@ -8,6 +8,7 @@ import { dirname } from "node:path";
 import { createRequire } from "node:module";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import { chromiumPath } from "./capture.js";
+import { renderConcurrency } from "./memory.js";
 import type { WalkthroughProps } from "./remotion/types.js";
 
 let bundlePromise: Promise<string> | null = null;
@@ -54,7 +55,6 @@ export function serveDir(dir: string): Promise<{ server: Server; base: string }>
 }
 
 const browserExecutable = () => process.env.REMOTION_BROWSER_PATH || undefined;
-const concurrency = () => Number(process.env.RENDER_CONCURRENCY) || null;
 
 // Remotion ships a full ffmpeg build next to its compositor binary; reuse it.
 function ffmpegPaths() {
@@ -96,7 +96,7 @@ export async function renderAll(
     outputLocation: mp4,
     inputProps,
     browserExecutable: browserExecutable(),
-    concurrency: concurrency(),
+    concurrency: renderConcurrency(),
     imageFormat: "jpeg",
     jpegQuality: 92,
     chromiumOptions: { gl: "swangle" },

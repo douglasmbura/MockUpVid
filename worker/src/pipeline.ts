@@ -4,6 +4,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { captureTour, type CapturedPage } from "./capture.js";
 import { renderAll, serveDir } from "./render.js";
+import { captureInParallel } from "./memory.js";
 import type { Aspect, TourPage, VideoStyle, WalkthroughProps } from "./remotion/types.js";
 
 export type JobInput = { id: string; url: string; style: VideoStyle; aspect: Aspect; watermark: boolean };
@@ -41,12 +42,15 @@ export async function runJob(job: JobInput, upload: Uploader, progress: Progress
     const needDesktop = job.style === "duo" || job.aspect !== "9:16";
     const needMobile = job.style === "duo" || job.aspect === "9:16";
 
-    const [desktop, mobile] = await Promise.all([
+    const captureDesktop = () =>
       needDesktop
         ? captureTour({ url: job.url, outDir: dir, device: "desktop", maxPages: 3, onProgress: (f, s) => progress(2 + f * 36, s, "capturing") })
-        : Promise.resolve([]),
-      needMobile ? captureTour({ url: job.url, outDir: dir, device: "mobile", maxPages: 1 }) : Promise.resolve([]),
-    ]);
+        : Promise.resolve([]);
+    const captureMobile = () => (needMobile ? captureTour({ url: job.url, outDir: dir, device: "mobile", maxPages: 1 }) : Promise.resolve([]));
+    // Each capture runs its own Chromium; on a small container run them one at a time.
+    const [desktop, mobile] = captureInParallel()
+      ? await Promise.all([captureDesktop(), captureMobile()])
+      : [await captureDesktop(), await captureMobile()];
     const first = desktop[0] ?? mobile[0];
     if (!first) throw new Error("We couldn't capture that website.");
 

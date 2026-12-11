@@ -20,7 +20,7 @@ Requests to private networks are blocked (SSRF protection), and `URL_BLOCKLIST` 
    - `SUPABASE_URL`: the API URL `https://<project-ref>.supabase.co` (Supabase → Project Settings → API), not the dashboard link
    - `SUPABASE_URL`: your Supabase project URL
    - `SUPABASE_SERVICE_ROLE_KEY`: the secret / service_role key
-   - optional `RENDER_CONCURRENCY` (frames rendered in parallel, defaults to half the CPUs), `URL_BLOCKLIST`
+   - optional `RENDER_CONCURRENCY` (browser tabs rendering frames in parallel; defaults to what the memory limit allows, 1 to 4), `URL_BLOCKLIST`
 4. Pick at least **4 vCPU / 4 GB** (8 vCPU renders about twice as fast). One worker handles one job at a time;
    add replicas for more throughput.
 
