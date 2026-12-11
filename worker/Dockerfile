@@ -16,4 +16,6 @@ COPY src ./src
 RUN node -e "import('@remotion/renderer').then(r => r.ensureBrowser())"
 
 ENV NODE_ENV=production
+# Bundling the video templates needs more than Node's default heap on small containers.
+ENV NODE_OPTIONS=--max-old-space-size=2048
 CMD ["npx", "tsx", "src/index.ts"]

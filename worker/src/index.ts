@@ -3,18 +3,34 @@ import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
 import { runJob, type JobInput } from "./pipeline.js";
 import { getBundle } from "./render.js";
+import { describeError, normalizeSupabaseUrl } from "./config.js";
 
-const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!url || !key) {
-  console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
+const configured = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+if ("error" in configured) {
+  console.error(configured.error);
   process.exit(1);
 }
+if (!key) {
+  console.error("SUPABASE_SERVICE_ROLE_KEY is not set. Use the secret key (sb_secret_...) or the legacy service_role key.");
+  process.exit(1);
+}
+if (configured.note) console.warn(configured.note);
+const url = configured.url;
 const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 const WORKER_ID = `${hostname()}-${process.pid}`;
 const BUCKET = process.env.RENDERS_BUCKET || "renders";
 const POLL_MS = Number(process.env.POLL_INTERVAL_MS) || 1500;
 const JOB_TIMEOUT_MS = Number(process.env.JOB_TIMEOUT_MS) || 5 * 60 * 1000;
+
+// Repeated identical errors are logged once a minute, not on every poll.
+const lastLogged = new Map<string, number>();
+function logOnce(message: string) {
+  const now = Date.now();
+  if (now - (lastLogged.get(message) ?? 0) < 60_000) return;
+  lastLogged.set(message, now);
+  console.error(message);
+}
 
 // Idle heartbeat so the app's /api/health can see this worker. Never fatal: the table is optional.
 const status = { jobsDone: 0, lastError: null as string | null };
@@ -27,7 +43,7 @@ async function beat() {
     jobs_done: status.jobsDone,
     last_error: status.lastError,
   });
-  if (error) console.warn("heartbeat failed:", error.message);
+  if (error) logOnce("heartbeat failed: " + describeError(error));
 }
 
 async function upload(path: string, file: string, contentType: string): Promise<string> {
@@ -61,8 +77,8 @@ function progressReporter(id: string) {
 async function processNext(): Promise<boolean> {
   const { data, error } = await supabase.rpc("claim_render_job", { p_worker_id: WORKER_ID });
   if (error) {
-    console.error("claim failed:", error.message);
-    status.lastError = `claim failed: ${error.message}`.slice(0, 300);
+    status.lastError = `claim failed: ${describeError(error)}`.slice(0, 300);
+    logOnce(status.lastError);
     return false;
   }
   const job = (data as JobInput[] | null)?.[0];
@@ -98,6 +114,9 @@ async function processNext(): Promise<boolean> {
 
 async function main() {
   console.log(`Worker ${WORKER_ID} starting; connecting to ${url}`);
+  const check = await supabase.from("render_jobs").select("id", { count: "exact", head: true }).eq("status", "queued");
+  if (check.error) console.error(`Database check failed: ${describeError(check.error)}. Check SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.`);
+  else console.log(`Database connected: ${check.count ?? 0} video(s) waiting.`);
   await beat();
   const timer = setInterval(() => void beat(), 15_000);
   console.log("Bundling video templates...");

@@ -17,7 +17,7 @@ Requests to private networks are blocked (SSRF protection), and `URL_BLOCKLIST` 
 
 1. In Railway: **New Project → Deploy from GitHub repo →** pick this repo.
 2. In the service settings, set **Root Directory** to `worker`. Railway picks up `railway.json` and the Dockerfile.
-3. Add variables:
+   - `SUPABASE_URL`: the API URL `https://<project-ref>.supabase.co` (Supabase → Project Settings → API), not the dashboard link
    - `SUPABASE_URL`: your Supabase project URL
    - `SUPABASE_SERVICE_ROLE_KEY`: the secret / service_role key
    - optional `RENDER_CONCURRENCY` (frames rendered in parallel, defaults to half the CPUs), `URL_BLOCKLIST`
