@@ -92,6 +92,12 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["render_jobs"]["Row"]>;
         Relationships: [];
       };
+      worker_heartbeats: {
+        Row: { id: string; started_at: string; last_seen: string; jobs_done: number; last_error: string | null };
+        Insert: { id: string; started_at?: string; last_seen?: string; jobs_done?: number; last_error?: string | null };
+        Update: Partial<Database["public"]["Tables"]["worker_heartbeats"]["Insert"]>;
+        Relationships: [];
+      };
       guest_usage: {
         Row: { id: number; visitor_hash: string; url: string; created_at: string };
         Insert: { visitor_hash: string; url: string; created_at?: string };

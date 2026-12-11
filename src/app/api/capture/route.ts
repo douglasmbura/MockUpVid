@@ -26,12 +26,14 @@ export async function POST(request: Request) {
     const result = await captureDevices(url);
     if (!Object.keys(result.screenshots).length) {
       await credit.refund();
-      return jsonError(502, "We couldn't load that website. Check the URL and try again.");
+      const detail = Object.values(result.errors ?? {})[0];
+      console.error("capture returned no screenshots", url, result.errors);
+      return jsonError(502, detail ? `Capture failed: ${detail}` : "We couldn't load that website. Check the URL and try again.");
     }
     return NextResponse.json({ success: true, url, ...result, usage: credit.usage });
   } catch (err) {
     console.error("capture failed", err);
     await credit.refund();
-    return jsonError(500, "Capture failed. Please try again.");
+    return jsonError(500, `Capture failed: ${err instanceof Error ? err.message : "please try again."}`);
   }
 }

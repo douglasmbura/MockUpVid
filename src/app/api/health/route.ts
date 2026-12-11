@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { firecrawlStatus } from "@/lib/firecrawl";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export async function GET() {
     turnstile: !!process.env.TURNSTILE_SECRET_KEY,
   };
 
+  const firecrawl = env.firecrawl ? await firecrawlStatus() : { ok: false, problem: "FIRECRAWL_API_KEY is not set" };
   const tables: Record<string, string> = {};
   let worker: Record<string, unknown> = { status: "unknown" };
 
@@ -54,8 +56,31 @@ export async function GET() {
         .limit(1)
         .maybeSingle();
       const waitingSec = oldestQueued.data ? Math.round((Date.now() - Date.parse(oldestQueued.data.created_at)) / 1000) : 0;
+      // Workers report in every 15 s; the table is optional (migration 20261211120000).
+      const beats = await admin
+        .from("worker_heartbeats")
+        .select("last_seen, started_at, jobs_done, last_error")
+        .order("last_seen", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const beat = beats.data;
+      const seenSec = beat ? Math.round((Date.now() - Date.parse(beat.last_seen)) / 1000) : null;
+      const online = seenSec !== null && seenSec < 60;
       worker = {
-        status: waitingSec > 60 ? "not picking up jobs: check the Railway worker logs" : "ok",
+        status: beats.error
+          ? waitingSec > 60
+            ? "not picking up jobs: check the Railway worker logs (run migration 20261211120000 for worker status)"
+            : "ok"
+          : !beat
+            ? "never connected: the worker isn't running, or its SUPABASE_URL / key point elsewhere"
+            : !online
+              ? "offline: last seen " + seenSec + "s ago, check the Railway deploy"
+              : beat.last_error && waitingSec > 60
+                ? "running but failing: " + beat.last_error
+                : "ok",
+        lastSeenSec: seenSec,
+        jobsDone: beat?.jobs_done ?? null,
+        lastError: beat?.last_error ?? null,
         queued: queued ?? 0,
         oldestQueuedSec: waitingSec,
         lastJob: last ? { status: last.status, lastHeartbeat: last.heartbeat_at, error: last.error } : null,
@@ -63,6 +88,6 @@ export async function GET() {
     }
   }
 
-  const ok = env.supabaseUrl && env.supabaseServiceKey && Object.values(tables).every((v) => v === "ok");
-  return NextResponse.json({ ok, env, tables, worker }, { headers: { "cache-control": "no-store" } });
+  const ok = firecrawl.ok && env.supabaseUrl && env.supabaseServiceKey && Object.values(tables).every((v) => v === "ok");
+  return NextResponse.json({ ok, env, firecrawl, tables, worker }, { headers: { "cache-control": "no-store" } });
 }
