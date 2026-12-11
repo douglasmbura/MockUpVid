@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
@@ -12,11 +12,21 @@ import type { WalkthroughProps } from "./remotion/types.js";
 
 let bundlePromise: Promise<string> | null = null;
 
-/** Bundles the Remotion project once per process. */
+/** Bundles the Remotion templates with webpack. Memory-hungry: run at build time when possible. */
+export function bundleTemplates(outDir?: string): Promise<string> {
+  const entry = join(fileURLToPath(new URL(".", import.meta.url)), "remotion", "index.ts");
+  return bundle({ entryPoint: entry, onProgress: () => undefined, ...(outDir ? { outDir } : {}) });
+}
+
+/**
+ * Returns the templates bundle: the one built into the image (REMOTION_BUNDLE_DIR, see Dockerfile),
+ * otherwise bundles once per process.
+ */
 export function getBundle(): Promise<string> {
   if (!bundlePromise) {
-    const entry = join(fileURLToPath(new URL(".", import.meta.url)), "remotion", "index.ts");
-    bundlePromise = bundle({ entryPoint: entry, onProgress: () => undefined });
+    const prebuilt = process.env.REMOTION_BUNDLE_DIR;
+    bundlePromise =
+      prebuilt && existsSync(join(prebuilt, "index.html")) ? Promise.resolve(prebuilt) : bundleTemplates();
   }
   return bundlePromise;
 }

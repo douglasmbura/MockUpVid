@@ -15,7 +15,10 @@ COPY src ./src
 # Download Remotion's headless Chrome at build time so the first job doesn't wait for it.
 RUN node -e "import('@remotion/renderer').then(r => r.ensureBrowser())"
 
+# Bundle the video templates now (webpack is memory-hungry) so the worker starts instantly
+# and small containers aren't killed while bundling at boot.
+RUN NODE_OPTIONS=--max-old-space-size=3072 npx tsx src/prebundle.ts /app/bundle
+ENV REMOTION_BUNDLE_DIR=/app/bundle
+
 ENV NODE_ENV=production
-# Bundling the video templates needs more than Node's default heap on small containers.
-ENV NODE_OPTIONS=--max-old-space-size=2048
 CMD ["npx", "tsx", "src/index.ts"]

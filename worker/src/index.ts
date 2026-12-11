@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { runJob, type JobInput } from "./pipeline.js";
 import { getBundle } from "./render.js";
 import { describeError, normalizeSupabaseUrl } from "./config.js";
+import { gb, memoryLimitBytes, memoryReport } from "./memory.js";
 
 const configured = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -98,7 +99,7 @@ async function processNext(): Promise<boolean> {
       .update({ status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, finished_at: new Date().toISOString() })
       .eq("id", job.id);
     status.jobsDone += 1;
-    console.log(`[${job.id}] done in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+    console.log(`[${job.id}] done in ${((Date.now() - started) / 1000).toFixed(1)}s (${memoryReport()})`);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[${job.id}] failed:`, message);
@@ -119,7 +120,14 @@ async function main() {
   else console.log(`Database connected: ${check.count ?? 0} video(s) waiting.`);
   await beat();
   const timer = setInterval(() => void beat(), 15_000);
-  console.log("Bundling video templates...");
+  console.log(memoryReport());
+  if (memoryLimitBytes() < 3.5 * 1024 ** 3) {
+    console.warn(
+      `Only ${gb(memoryLimitBytes())} of memory: rendering needs about 4 GB and may be killed. ` +
+        "Raise it in Railway → service → Settings → Deploy → Resource Limits.",
+    );
+  }
+  console.log(process.env.REMOTION_BUNDLE_DIR ? "Loading video templates..." : "Bundling video templates...");
   try {
     await getBundle();
   } catch (err) {
@@ -127,7 +135,7 @@ async function main() {
     await beat();
     throw err;
   }
-  console.log("Ready. Waiting for jobs.");
+  console.log(`Ready. Waiting for jobs. (${memoryReport()})`);
   let stopping = false;
   process.on("SIGTERM", () => (stopping = true));
   process.on("SIGINT", () => (stopping = true));
