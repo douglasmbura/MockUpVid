@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Copy, Download, Film, ImageIcon, Share2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, Copy, Download, Film, ImageIcon, Share2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { VideoJob } from "@/lib/videos";
 
 /** Finished video: player, downloads and share link. */
 export function VideoResult({ job }: { job: VideoJob }) {
   const [copied, setCopied] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const video = useRef<HTMLVideoElement>(null);
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/v/${job.id}` : `/v/${job.id}`;
   const vertical = job.aspect === "9:16";
 
@@ -17,18 +19,37 @@ export function VideoResult({ job }: { job: VideoJob }) {
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const hasSound = !!(job.voice || job.music);
+  const unmute = () => {
+    const v = video.current;
+    if (!v) return;
+    v.muted = false;
+    v.currentTime = 0;
+    void v.play();
+    setMuted(false);
+  };
+
   return (
     <div className="space-y-4">
-      <video
-        src={job.outputs.mp4}
-        poster={job.outputs.poster}
-        controls
-        autoPlay
-        muted
-        loop
-        playsInline
-        className={vertical ? "mx-auto max-h-[70vh] rounded-xl shadow-2xl" : "w-full rounded-xl shadow-2xl"}
-      />
+      <div className="relative">
+        <video
+          ref={video}
+          src={job.outputs.mp4}
+          poster={job.outputs.poster}
+          controls
+          autoPlay
+          muted
+          loop
+          playsInline
+          onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+          className={vertical ? "mx-auto max-h-[70vh] rounded-xl shadow-2xl" : "w-full rounded-xl shadow-2xl"}
+        />
+        {hasSound && muted && (
+          <Button size="sm" variant="secondary" onClick={unmute} className="absolute top-3 left-1/2 -translate-x-1/2 shadow-lg">
+            <Volume2 className="w-4 h-4 mr-2" aria-hidden /> Play with sound
+          </Button>
+        )}
+      </div>
       <div className="flex flex-wrap justify-center gap-2">
         {job.outputs.mp4 && (
           <Button asChild>

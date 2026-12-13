@@ -26,6 +26,8 @@ npm test && npm run typecheck && npm run lint
 | Paddle webhook → plan activation | `src/app/api/paddle/webhook`, `src/lib/billing.ts` |
 | Billing portal | `src/app/api/billing/portal` |
 | Database schema | `supabase/migrations/` |
+| Promo videos: render worker (capture, script, voice-over, music, Remotion) | `worker/` (see `worker/README.md`) |
+| Voice and music pickers | `src/components/AudioOptions.tsx`, `src/lib/voices.ts`, `src/app/api/music` |
 
 ## Sign-in switch (guest mode)
 
@@ -49,5 +51,8 @@ To require sign-in and turn plans and payments on, set `NEXT_PUBLIC_AUTH_ENABLED
    create a client-side token and an API key; add a notification destination
    `https://<domain>/api/paddle/webhook` for `subscription.*` and `transaction.completed`, and copy its secret key
    into `PADDLE_WEBHOOK_SECRET`. Do this in sandbox first, then repeat in live and set `NEXT_PUBLIC_PADDLE_ENV=production`.
-5. **Firecrawl:** set `FIRECRAWL_API_KEY` in Vercel. The old public Supabase edge functions in `supabase/functions`
+5. **Voice-over and music:** run `20261213120000_voiceover_music.sql`. On Railway, set `ANTHROPIC_API_KEY` on the
+   worker so Claude writes the scripts (optional `ELEVENLABS_API_KEY` for premium voices). The worker fills the music
+   library on its first start; `/api/health` shows the track count.
+6. **Firecrawl:** set `FIRECRAWL_API_KEY` in Vercel. The old public Supabase edge functions in `supabase/functions`
    are no longer used by the app and should be deleted or locked down so nobody can spend Firecrawl credits through them.

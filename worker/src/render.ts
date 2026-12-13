@@ -3,11 +3,8 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
-import { spawn } from "node:child_process";
-import { dirname } from "node:path";
-import { createRequire } from "node:module";
 import { renderMedia, selectComposition } from "@remotion/renderer";
-import { chromiumPath } from "./capture.js";
+import { ffmpeg } from "./media.js";
 import type { WalkthroughProps } from "./remotion/types.js";
 
 let bundlePromise: Promise<string> | null = null;
@@ -31,7 +28,9 @@ export function getBundle(): Promise<string> {
   return bundlePromise;
 }
 
-/** Serves a job's screenshots to Remotion's headless browser over localhost. */
+const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", wav: "audio/wav", mp3: "audio/mpeg" };
+
+/** Serves a job's screenshots and audio to Remotion's headless browser over localhost. */
 export function serveDir(dir: string): Promise<{ server: Server; base: string }> {
   return new Promise((resolve) => {
     const server = createServer((req, res) => {
@@ -39,7 +38,8 @@ export function serveDir(dir: string): Promise<{ server: Server; base: string }>
       const file = join(dir, name);
       try {
         const { size } = statSync(file);
-        res.writeHead(200, { "Content-Type": "image/png", "Content-Length": size, "Access-Control-Allow-Origin": "*" });
+        const type = TYPES[name.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
+        res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Access-Control-Allow-Origin": "*" });
         createReadStream(file).pipe(res);
       } catch {
         res.writeHead(404).end();
@@ -55,26 +55,6 @@ export function serveDir(dir: string): Promise<{ server: Server; base: string }>
 
 const browserExecutable = () => process.env.REMOTION_BROWSER_PATH || undefined;
 const concurrency = () => Number(process.env.RENDER_CONCURRENCY) || null;
-
-// Remotion ships a full ffmpeg build next to its compositor binary; reuse it.
-function ffmpegPaths() {
-  const require = createRequire(import.meta.url);
-  const pkg = `@remotion/compositor-${process.platform}-${process.arch}${process.platform === "linux" ? "-gnu" : ""}`;
-  const dir = process.env.FFMPEG_DIR || dirname(require.resolve(`${pkg}/package.json`));
-  return { bin: join(dir, "ffmpeg"), dir };
-}
-
-function ffmpeg(args: string[]): Promise<void> {
-  const { bin, dir } = ffmpegPaths();
-  return new Promise((resolve, reject) => {
-    const proc = spawn(bin, ["-hide_banner", "-loglevel", "error", ...args], {
-      env: { ...process.env, LD_LIBRARY_PATH: [dir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":") },
-    });
-    let err = "";
-    proc.stderr.on("data", (d) => (err += d));
-    proc.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg failed: ${err.slice(-300)}`))));
-  });
-}
 
 export type RenderOutputs = { mp4: string; gif: string; poster: string };
 

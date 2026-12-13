@@ -1,8 +1,8 @@
 import React from "react";
-import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Html5Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { BrowserWindow, Cursor, Phone } from "./Devices";
-import { INTRO, OUTRO, buildSegments, type Segment } from "./timeline";
-import type { TourPage, WalkthroughProps } from "./types";
+import { buildSegments, duckAmount, introFrames, outroFrames, type Segment } from "./timeline";
+import type { Timing, TourPage, VideoAudio, WalkthroughProps } from "./types";
 
 const ease = Easing.bezier(0.45, 0, 0.2, 1);
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -16,9 +16,9 @@ function scrollAt(seg: Segment, rel: number, isLast: boolean): number {
 }
 
 /** Everything the screen, cursor and camera need for the current frame. */
-function useTour(pages: TourPage[]) {
+function useTour(pages: TourPage[], timing?: Timing) {
   const frame = useCurrentFrame();
-  const segments = buildSegments(pages);
+  const segments = buildSegments(pages, timing);
   const idx = Math.max(0, segments.findLastIndex((s) => frame >= s.start));
   const seg = segments[idx];
   const rel = frame - (seg?.start ?? 0);
@@ -108,6 +108,62 @@ const Watermark: React.FC<{ dark: boolean }> = ({ dark }) => (
   </div>
 );
 
+// Music levels (tracks are pre-levelled to -18 LUFS, narration to -16 LUFS).
+const MUSIC_ALONE = 0.85;
+const MUSIC_BETWEEN_LINES = 0.55;
+const MUSIC_UNDER_VOICE = 0.2;
+/** Narration lines plus looped background music that ducks under the voice and fades at both ends. */
+const Soundtrack: React.FC<{ audio: VideoAudio }> = ({ audio }) => {
+  const { durationInFrames, fps } = useVideoConfig();
+  const voiced = audio.narration.length > 0;
+  const musicVolume = (f: number) => {
+    const fade = Math.min(interpolate(f, [0, fps * 0.8], [0, 1], clamp), interpolate(f, [durationInFrames - fps * 1.5, durationInFrames - 1], [1, 0], clamp));
+    if (!voiced) return MUSIC_ALONE * fade;
+    const d = duckAmount(f, audio.narration);
+    return (MUSIC_BETWEEN_LINES - (MUSIC_BETWEEN_LINES - MUSIC_UNDER_VOICE) * d) * fade;
+  };
+  return (
+    <>
+      {audio.music && <Html5Audio src={audio.music.src} loop loopVolumeCurveBehavior="extend" volume={musicVolume} />}
+      {audio.narration.map((c, i) => (
+        <Sequence key={i} from={c.from} durationInFrames={c.frames + 3} layout="none">
+          <Html5Audio src={c.src} />
+        </Sequence>
+      ))}
+    </>
+  );
+};
+
+/** The sentence being spoken, as a caption near the bottom of the frame. */
+const Captions: React.FC<{ audio: VideoAudio; aspect: WalkthroughProps["aspect"] }> = ({ audio, aspect }) => {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const clip = audio.narration.find((c) => frame >= c.from && frame < c.from + c.frames + 6);
+  if (!clip) return null;
+  const opacity = Math.min(interpolate(frame, [clip.from, clip.from + 5], [0, 1], clamp), interpolate(frame, [clip.from + clip.frames, clip.from + clip.frames + 6], [1, 0], clamp));
+  return (
+    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: aspect === "9:16" ? height * 0.13 : height * 0.07, pointerEvents: "none", zIndex: 40 }}>
+      <div
+        style={{
+          maxWidth: width * (aspect === "16:9" ? 0.7 : 0.86),
+          padding: `${Math.round(width * 0.008)}px ${Math.round(width * 0.016)}px`,
+          borderRadius: 16,
+          background: "rgba(7,11,20,0.78)",
+          color: "#fff",
+          fontSize: Math.round((aspect === "16:9" ? width * 0.019 : width * 0.036)),
+          fontWeight: 600,
+          lineHeight: 1.3,
+          textAlign: "center",
+          opacity,
+          transform: `translateY(${(1 - opacity) * 10}px)`,
+        }}
+      >
+        {clip.text}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 export const Walkthrough: React.FC<WalkthroughProps> = (props) => {
   const { style, aspect, watermark, siteTitle, siteUrl } = props;
   const { width, height, fps, durationInFrames } = useVideoConfig();
@@ -116,7 +172,9 @@ export const Walkthrough: React.FC<WalkthroughProps> = (props) => {
   const phoneFirst = aspect === "9:16" && style !== "duo";
   const pages = phoneFirst ? (props.mobile.length ? props.mobile : props.desktop) : props.desktop.length ? props.desktop : props.mobile;
   const usePhone = phoneFirst || (!props.desktop.length && !!props.mobile.length);
-  const tour = useTour(pages);
+  const tour = useTour(pages, props.timing);
+  const INTRO = introFrames(props.timing);
+  const OUTRO = outroFrames(props.timing);
   const { seg, scroll, enter, prev, target, cursorT, pressed, zoom, focus } = tour;
 
   // Intro and outro
@@ -153,8 +211,7 @@ export const Walkthrough: React.FC<WalkthroughProps> = (props) => {
   const deviceTransform = `translateY(${(1 - rise) * 260 + outro * -40}px) scale(${0.92 + rise * 0.08 - outro * 0.08})`;
 
   const duoPhone = style === "duo" && props.mobile.length > 0;
-  const mobileSegs = duoPhone ? buildSegments(props.mobile) : [];
-  const mobilePage = mobileSegs[0]?.page;
+  const mobilePage = duoPhone ? props.mobile[0] : undefined;
   const mobileScroll = mobilePage
     ? interpolate(frame, [INTRO, durationInFrames - OUTRO], [0, Math.max(0, mobilePage.pageHeight - mobilePage.viewportHeight)], { ...clamp, easing: ease })
     : 0;
@@ -220,6 +277,8 @@ export const Walkthrough: React.FC<WalkthroughProps> = (props) => {
         </div>
       </AbsoluteFill>
 
+      {props.audio && <Soundtrack audio={props.audio} />}
+      {props.audio?.captions && <Captions audio={props.audio} aspect={aspect} />}
       {watermark && <Watermark dark={dark} />}
     </AbsoluteFill>
   );

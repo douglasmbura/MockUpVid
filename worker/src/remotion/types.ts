@@ -13,6 +13,20 @@ export type TourPage = {
   next?: { x: number; y: number; width: number; height: number; label: string };
 };
 
+/** One spoken sentence, placed on the video timeline. */
+export type NarrationClip = { src: string; text: string; from: number; frames: number };
+
+export type VideoAudio = {
+  narration: NarrationClip[];
+  /** Background music, looped and ducked under the narration. */
+  music?: { src: string; seconds: number };
+  /** Show the narration as on-screen captions. */
+  captions: boolean;
+};
+
+/** Frame counts that override the defaults so the video makes room for the voice-over. */
+export type Timing = { intro: number; outro: number; pageMin: number[] };
+
 export type WalkthroughProps = {
   siteTitle: string;
   siteUrl: string;
@@ -21,6 +35,8 @@ export type WalkthroughProps = {
   watermark: boolean;
   desktop: TourPage[];
   mobile: TourPage[];
+  audio?: VideoAudio;
+  timing?: Timing;
 };
 
 export const FPS = 30;

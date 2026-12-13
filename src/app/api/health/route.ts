@@ -5,7 +5,7 @@ import { firecrawlStatus } from "@/lib/firecrawl";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const TABLES = ["profiles", "usage_events", "guest_usage", "render_jobs"] as const;
+const TABLES = ["profiles", "usage_events", "guest_usage", "render_jobs", "music_tracks"] as const;
 
 /**
  * Setup check: reports which pieces are configured and reachable, never any secret values.
@@ -22,6 +22,7 @@ export async function GET() {
   const firecrawl = env.firecrawl ? await firecrawlStatus() : { ok: false, problem: "FIRECRAWL_API_KEY is not set" };
   const tables: Record<string, string> = {};
   let worker: Record<string, unknown> = { status: "unknown" };
+  let music: Record<string, unknown> = { status: "unknown" };
 
   if (env.supabaseUrl && env.supabaseServiceKey) {
     const admin = createAdminClient();
@@ -37,6 +38,14 @@ export async function GET() {
               : `error: ${error.message || error.code}`;
       }),
     );
+
+    if (tables.music_tracks === "ok") {
+      const { count } = await admin.from("music_tracks").select("id", { count: "exact", head: true }).eq("enabled", true);
+      music = {
+        status: count ? "ok" : "empty: the render worker imports the library when it starts (takes a few minutes)",
+        tracks: count ?? 0,
+      };
+    }
 
     if (tables.render_jobs === "ok") {
       const [{ count: queued }, { data: last }] = await Promise.all([
@@ -89,5 +98,5 @@ export async function GET() {
   }
 
   const ok = firecrawl.ok && env.supabaseUrl && env.supabaseServiceKey && Object.values(tables).every((v) => v === "ok");
-  return NextResponse.json({ ok, env, firecrawl, tables, worker }, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ ok, env, firecrawl, tables, worker, music }, { headers: { "cache-control": "no-store" } });
 }

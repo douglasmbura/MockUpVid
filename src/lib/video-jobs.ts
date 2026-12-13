@@ -10,7 +10,7 @@ export async function getVideoJob(id: string): Promise<VideoJob | null> {
   const admin = createAdminClient();
   const { data } = await admin
     .from("render_jobs")
-    .select("id, url, style, aspect, status, progress, stage, error, title, outputs, watermark, is_public, created_at")
+    .select("id, url, style, aspect, status, progress, stage, error, title, outputs, watermark, voice, music, is_public, created_at")
     .eq("id", id)
     .maybeSingle();
   if (!data || !data.is_public) return null;
@@ -37,6 +37,8 @@ export async function getVideoJob(id: string): Promise<VideoJob | null> {
     title: data.title,
     outputs: (data.outputs ?? {}) as VideoJob["outputs"],
     watermark: data.watermark,
+    voice: data.voice ?? null,
+    music: data.music ?? null,
     queuePosition,
     createdAt: data.created_at,
   };
