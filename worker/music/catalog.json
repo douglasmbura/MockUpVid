@@ -1,0 +1,458 @@
+{
+ "_about": "Curated background music for promo videos. Every track is by Kevin MacLeod, released on FreePD.com under CC0 1.0 (public domain): free for commercial use, no attribution required. The render worker imports new entries into Supabase on start (see src/music.ts). Add a track by adding an entry; remove one by deleting it (it is then hidden).",
+ "artist": "Kevin MacLeod",
+ "license": "CC0-1.0",
+ "sourceBase": "https://a.ocv.me/pub/stuff/music/freepd/",
+ "tracks": [
+  {
+   "id": "advertime",
+   "title": "Advertime",
+   "mood": "Upbeat",
+   "file": "upbeat/Advertime.mp3"
+  },
+  {
+   "id": "and-just-like-that",
+   "title": "And Just Like That",
+   "mood": "Upbeat",
+   "file": "upbeat/And Just Like That.mp3"
+  },
+  {
+   "id": "bar-brawl",
+   "title": "Bar Brawl",
+   "mood": "Upbeat",
+   "file": "upbeat/Bar Brawl.mp3"
+  },
+  {
+   "id": "city-sunshine",
+   "title": "City Sunshine",
+   "mood": "Upbeat",
+   "file": "upbeat/City Sunshine.mp3"
+  },
+  {
+   "id": "fresh-focus",
+   "title": "Fresh Focus",
+   "mood": "Upbeat",
+   "file": "upbeat/Fresh Focus.mp3"
+  },
+  {
+   "id": "from-page-to-practice",
+   "title": "From Page to Practice",
+   "mood": "Upbeat",
+   "file": "upbeat/From Page to Practice.mp3"
+  },
+  {
+   "id": "funshine",
+   "title": "Funshine",
+   "mood": "Upbeat",
+   "file": "upbeat/Funshine.mp3"
+  },
+  {
+   "id": "happy-whistling-ukulele",
+   "title": "Happy Whistling Ukulele",
+   "mood": "Upbeat",
+   "file": "upbeat/Happy Whistling Ukulele.mp3"
+  },
+  {
+   "id": "inspiration",
+   "title": "Inspiration",
+   "mood": "Upbeat",
+   "file": "upbeat/Inspiration.mp3"
+  },
+  {
+   "id": "inventing-flight",
+   "title": "Inventing Flight",
+   "mood": "Upbeat",
+   "file": "upbeat/Inventing Flight.mp3"
+  },
+  {
+   "id": "limit-70",
+   "title": "Limit 70",
+   "mood": "Upbeat",
+   "file": "upbeat/Limit 70.mp3"
+  },
+  {
+   "id": "motions",
+   "title": "Motions",
+   "mood": "Upbeat",
+   "file": "upbeat/Motions.mp3"
+  },
+  {
+   "id": "natural-vibes",
+   "title": "Natural Vibes",
+   "mood": "Upbeat",
+   "file": "upbeat/Natural Vibes.mp3"
+  },
+  {
+   "id": "pickled-pink",
+   "title": "Pickled Pink",
+   "mood": "Upbeat",
+   "file": "upbeat/Pickled Pink.mp3"
+  },
+  {
+   "id": "screen-saver",
+   "title": "Screen Saver",
+   "mood": "Upbeat",
+   "file": "upbeat/Screen Saver.mp3"
+  },
+  {
+   "id": "stereotype-news",
+   "title": "Stereotype News",
+   "mood": "Upbeat",
+   "file": "upbeat/Stereotype News.mp3"
+  },
+  {
+   "id": "still-pickin",
+   "title": "Still Pickin",
+   "mood": "Upbeat",
+   "file": "upbeat/Still Pickin.mp3"
+  },
+  {
+   "id": "ukulele-song",
+   "title": "Ukulele Song",
+   "mood": "Upbeat",
+   "file": "upbeat/Ukulele Song.mp3"
+  },
+  {
+   "id": "adding-the-sun",
+   "title": "Adding the Sun",
+   "mood": "Chill",
+   "file": "chill/Adding the Sun.mp3"
+  },
+  {
+   "id": "blippy-trance",
+   "title": "Blippy Trance",
+   "mood": "Chill",
+   "file": "chill/Blippy Trance.mp3"
+  },
+  {
+   "id": "downtown-boogie",
+   "title": "Downtown Boogie",
+   "mood": "Chill",
+   "file": "chill/Downtown Boogie.mp3"
+  },
+  {
+   "id": "energizing",
+   "title": "Energizing",
+   "mood": "Chill",
+   "file": "chill/Energizing.mp3"
+  },
+  {
+   "id": "i-guess-what-im-trying-to-say",
+   "title": "I Guess What I'm Trying to Say",
+   "mood": "Chill",
+   "file": "chill/I Guess What I'm Trying to Say.mp3"
+  },
+  {
+   "id": "infinite-peace",
+   "title": "Infinite Peace",
+   "mood": "Chill",
+   "file": "chill/Infinite Peace.mp3"
+  },
+  {
+   "id": "infinite-wonder",
+   "title": "Infinite Wonder",
+   "mood": "Chill",
+   "file": "chill/Infinite Wonder.mp3"
+  },
+  {
+   "id": "mana-two-part-1",
+   "title": "Mana Two - Part 1",
+   "mood": "Chill",
+   "file": "chill/Mana Two - Part 1.mp3"
+  },
+  {
+   "id": "neptunian-princess",
+   "title": "Neptunian Princess",
+   "mood": "Chill",
+   "file": "chill/Neptunian Princess.mp3"
+  },
+  {
+   "id": "planeteer-reaction",
+   "title": "Planeteer Reaction",
+   "mood": "Chill",
+   "file": "chill/Planeteer Reaction.mp3"
+  },
+  {
+   "id": "soundtrack-from-the-starcourt-mall",
+   "title": "Soundtrack From the Starcourt Mall",
+   "mood": "Chill",
+   "file": "chill/Soundtrack From the Starcourt Mall.mp3"
+  },
+  {
+   "id": "study-and-relax",
+   "title": "Study and Relax",
+   "mood": "Chill",
+   "file": "chill/Study and Relax.mp3"
+  },
+  {
+   "id": "wisdom-in-the-sun",
+   "title": "Wisdom in the Sun",
+   "mood": "Chill",
+   "file": "chill/Wisdom in the Sun.mp3"
+  },
+  {
+   "id": "champ-de-tournesol",
+   "title": "Champ de tournesol",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Champ de tournesol.mp3"
+  },
+  {
+   "id": "la-citadelle",
+   "title": "La Citadelle",
+   "mood": "Warm & Emotional",
+   "file": "romantic/La Citadelle.mp3"
+  },
+  {
+   "id": "landras-dream",
+   "title": "Landra's Dream",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Landra's Dream.mp3"
+  },
+  {
+   "id": "lovely-piano-song",
+   "title": "Lovely Piano Song",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Lovely Piano Song.mp3"
+  },
+  {
+   "id": "lucky-break",
+   "title": "Lucky Break",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Lucky Break.mp3"
+  },
+  {
+   "id": "night-in-venice",
+   "title": "Night in Venice",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Night in Venice.mp3"
+  },
+  {
+   "id": "nostalgic-piano",
+   "title": "Nostalgic Piano",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Nostalgic Piano.mp3"
+  },
+  {
+   "id": "patience-party",
+   "title": "Patience Party",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Patience Party.mp3"
+  },
+  {
+   "id": "piano-magic-motive",
+   "title": "Piano Magic Motive",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Piano Magic Motive.mp3"
+  },
+  {
+   "id": "pond",
+   "title": "Pond",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Pond.mp3"
+  },
+  {
+   "id": "romantic-inspiration",
+   "title": "Romantic Inspiration",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Romantic Inspiration.mp3"
+  },
+  {
+   "id": "shining-stars",
+   "title": "Shining Stars",
+   "mood": "Warm & Emotional",
+   "file": "romantic/Shining Stars.mp3"
+  },
+  {
+   "id": "fake-it-til-you-fake-it",
+   "title": "Fake It Til You Fake It",
+   "mood": "Jazz & Groove",
+   "file": "jazz/Fake It Til You Fake It.mp3"
+  },
+  {
+   "id": "flutey-jazz",
+   "title": "Flutey Jazz",
+   "mood": "Jazz & Groove",
+   "file": "jazz/Flutey Jazz.mp3"
+  },
+  {
+   "id": "funkeriffic",
+   "title": "Funkeriffic",
+   "mood": "Jazz & Groove",
+   "file": "jazz/Funkeriffic.mp3"
+  },
+  {
+   "id": "groovin",
+   "title": "Groovin",
+   "mood": "Jazz & Groove",
+   "file": "jazz/Groovin.mp3"
+  },
+  {
+   "id": "martini-sunset",
+   "title": "Martini Sunset",
+   "mood": "Jazz & Groove",
+   "file": "jazz/Martini Sunset.mp3"
+  },
+  {
+   "id": "stompin-at-midnight",
+   "title": "Stompin at Midnight",
+   "mood": "Jazz & Groove",
+   "file": "jazz/Stompin at Midnight.mp3"
+  },
+  {
+   "id": "swing-maching",
+   "title": "Swing Maching",
+   "mood": "Jazz & Groove",
+   "file": "jazz/Swing Maching.mp3"
+  },
+  {
+   "id": "bavarian-seascape",
+   "title": "Bavarian Seascape",
+   "mood": "World",
+   "file": "world/Bavarian Seascape.mp3"
+  },
+  {
+   "id": "bollywood-groove",
+   "title": "Bollywood Groove",
+   "mood": "World",
+   "file": "world/Bollywood Groove.mp3"
+  },
+  {
+   "id": "breaking-bollywood",
+   "title": "Breaking Bollywood",
+   "mood": "World",
+   "file": "world/Breaking Bollywood.mp3"
+  },
+  {
+   "id": "connecting-rainbows",
+   "title": "Connecting Rainbows",
+   "mood": "World",
+   "file": "world/Connecting Rainbows.mp3"
+  },
+  {
+   "id": "coy-koi",
+   "title": "Coy Koi",
+   "mood": "World",
+   "file": "world/Coy Koi.mp3"
+  },
+  {
+   "id": "cumbish",
+   "title": "Cumbish",
+   "mood": "World",
+   "file": "world/Cumbish.mp3"
+  },
+  {
+   "id": "del-rio-bravo",
+   "title": "Del Rio Bravo",
+   "mood": "World",
+   "file": "world/Del Rio Bravo.mp3"
+  },
+  {
+   "id": "forest-frolic-loop",
+   "title": "Forest Frolic Loop",
+   "mood": "World",
+   "file": "world/Forest Frolic Loop.mp3"
+  },
+  {
+   "id": "hillbilly-swing",
+   "title": "Hillbilly Swing",
+   "mood": "World",
+   "file": "world/Hillbilly Swing.mp3"
+  },
+  {
+   "id": "midnight-in-the-green-house",
+   "title": "Midnight in the Green House",
+   "mood": "World",
+   "file": "world/Midnight in the Green House.mp3"
+  },
+  {
+   "id": "modern-island-jam",
+   "title": "Modern Island Jam",
+   "mood": "World",
+   "file": "world/Modern Island Jam.mp3"
+  },
+  {
+   "id": "palm-and-soul",
+   "title": "Palm and Soul",
+   "mood": "World",
+   "file": "world/Palm and Soul.mp3"
+  },
+  {
+   "id": "shenzhen-nightlife",
+   "title": "Shenzhen Nightlife",
+   "mood": "World",
+   "file": "world/Shenzhen Nightlife.mp3"
+  },
+  {
+   "id": "village-tarantella",
+   "title": "Village Tarantella",
+   "mood": "World",
+   "file": "world/Village Tarantella.mp3"
+  },
+  {
+   "id": "3-am-west-end",
+   "title": "3 am West End",
+   "mood": "Eclectic",
+   "file": "misc/3 am West End.mp3"
+  },
+  {
+   "id": "a-good-bass-for-gambling",
+   "title": "A Good Bass for Gambling",
+   "mood": "Eclectic",
+   "file": "misc/A Good Bass for Gambling.mp3"
+  },
+  {
+   "id": "a-waltz-for-naseem",
+   "title": "A Waltz For Naseem",
+   "mood": "Eclectic",
+   "file": "misc/A Waltz For Naseem.mp3"
+  },
+  {
+   "id": "bass-meant-jazz",
+   "title": "Bass Meant Jazz",
+   "mood": "Eclectic",
+   "file": "misc/Bass Meant Jazz.mp3"
+  },
+  {
+   "id": "bleu",
+   "title": "Bleu",
+   "mood": "Eclectic",
+   "file": "misc/Bleu.mp3"
+  },
+  {
+   "id": "drop-point",
+   "title": "Drop Point",
+   "mood": "Eclectic",
+   "file": "misc/Drop Point.mp3"
+  },
+  {
+   "id": "finally-see-the-light",
+   "title": "Finally See The Light",
+   "mood": "Eclectic",
+   "file": "misc/Finally See The Light.mp3"
+  },
+  {
+   "id": "gotta-keep-on-movin",
+   "title": "Gotta Keep On Movin",
+   "mood": "Eclectic",
+   "file": "misc/Gotta Keep On Movin.mp3"
+  },
+  {
+   "id": "river-meditation",
+   "title": "River Meditation",
+   "mood": "Eclectic",
+   "file": "misc/River Meditation.mp3"
+  },
+  {
+   "id": "sciencenet-theme",
+   "title": "Sciencenet Theme",
+   "mood": "Eclectic",
+   "file": "misc/Sciencenet Theme.mp3"
+  },
+  {
+   "id": "sunday-dub",
+   "title": "Sunday Dub",
+   "mood": "Eclectic",
+   "file": "misc/Sunday Dub.mp3"
+  }
+ ]
+}

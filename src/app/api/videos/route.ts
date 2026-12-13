@@ -5,6 +5,8 @@ import { jsonError } from "@/lib/api-errors";
 import { chargeCapture } from "@/lib/credits";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { isVideoAspect, isVideoStyle } from "@/lib/videos";
+import { isVoiceId } from "@/lib/voices";
+import { isMusicId } from "@/lib/music";
 
 export const runtime = "nodejs";
 
@@ -20,6 +22,11 @@ export async function POST(request: Request) {
   if (isBlockedUrl(url)) return jsonError(403, "This website can't be captured.");
   const style = isVideoStyle(body?.style) ? body.style : "aurora";
   const aspect = isVideoAspect(body?.aspect) ? body.aspect : "16:9";
+  const voice = body?.voice == null || body.voice === "" ? null : isVoiceId(body.voice) ? body.voice : undefined;
+  if (voice === undefined) return jsonError(400, "Pick one of the listed voices.");
+  const music = body?.music == null || body.music === "" ? null : isMusicId(body.music) ? body.music : undefined;
+  if (music === undefined) return jsonError(400, "Pick a track from the music library.");
+  const captions = !!voice && body?.captions !== false;
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   if (!(await verifyTurnstile(body?.turnstileToken, ip))) {
@@ -27,6 +34,10 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+  if (music) {
+    const { data: track } = await admin.from("music_tracks").select("id").eq("id", music).eq("enabled", true).maybeSingle();
+    if (!track) return jsonError(400, "That music track isn't available. Pick another one.");
+  }
 
   // Keep the queue bounded so a burst can't run up compute costs.
   const { count: queued } = await admin.from("render_jobs").select("id", { count: "exact", head: true }).eq("status", "queued");
@@ -48,7 +59,7 @@ export async function POST(request: Request) {
   const watermark = credit.plan === "guest" || credit.plan === "free";
   const { data, error } = await admin
     .from("render_jobs")
-    .insert({ url, style, aspect, watermark, user_id: credit.userId, visitor_hash: credit.visitor })
+    .insert({ url, style, aspect, watermark, voice, music, captions, user_id: credit.userId, visitor_hash: credit.visitor })
     .select("id")
     .single();
   if (error || !data) {

@@ -78,18 +78,47 @@ export type Database = {
           started_at: string | null;
           heartbeat_at: string | null;
           finished_at: string | null;
+          voice: string | null;
+          music: string | null;
+          captions: boolean;
+          script: Json | null;
         };
         Insert: {
           url: string;
           style?: string;
           aspect?: string;
           watermark?: boolean;
+          voice?: string | null;
+          music?: string | null;
+          captions?: boolean;
           user_id?: string | null;
           visitor_hash?: string | null;
           status?: string;
           is_public?: boolean;
         };
         Update: Partial<Database["public"]["Tables"]["render_jobs"]["Row"]>;
+        Relationships: [];
+      };
+      music_tracks: {
+        Row: {
+          id: string;
+          title: string;
+          artist: string;
+          mood: string;
+          duration_sec: number;
+          url: string;
+          license: string;
+          source_url: string | null;
+          sort: number;
+          enabled: boolean;
+          created_at: string;
+        };
+        Insert: Omit<Database["public"]["Tables"]["music_tracks"]["Row"], "created_at" | "sort" | "enabled" | "source_url"> & {
+          sort?: number;
+          enabled?: boolean;
+          source_url?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["music_tracks"]["Row"]>;
         Relationships: [];
       };
       worker_heartbeats: {

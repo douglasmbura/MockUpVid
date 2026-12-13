@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useVideoJob } from "@/hooks/use-video-job";
 import { Turnstile, turnstileEnabled } from "@/components/Turnstile";
 import { VideoResult } from "@/components/VideoResult";
+import { AudioOptions, type AudioChoice } from "@/components/AudioOptions";
 import { cn } from "@/lib/utils";
 import { VIDEO_ASPECTS, VIDEO_STYLES, type VideoAspect, type VideoStyle } from "@/lib/videos";
 
@@ -16,6 +17,7 @@ export function VideoMaker({ url, onAuthRequired, onLimit }: { url: string; onAu
   const { toast } = useToast();
   const [style, setStyle] = useState<VideoStyle>("aurora");
   const [aspect, setAspect] = useState<VideoAspect>("16:9");
+  const [audio, setAudio] = useState<AudioChoice>({ voice: "hannah", music: null, captions: true });
   const [jobId, setJobId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [token, setToken] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function VideoMaker({ url, onAuthRequired, onLimit }: { url: string; onAu
       const res = await fetch("/api/videos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, style, aspect, turnstileToken: token }),
+        body: JSON.stringify({ url, style, aspect, ...audio, turnstileToken: token }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) return onAuthRequired?.();
@@ -48,7 +50,7 @@ export function VideoMaker({ url, onAuthRequired, onLimit }: { url: string; onAu
     <section className="glass rounded-2xl p-6 max-w-4xl mx-auto mb-12" aria-labelledby="video-maker">
       <div className="flex items-center gap-3 mb-5">
         <Clapperboard className="w-5 h-5 text-primary" aria-hidden />
-        <h2 id="video-maker" className="text-xl font-semibold">Walkthrough video</h2>
+        <h2 id="video-maker" className="text-xl font-semibold">Promo video</h2>
       </div>
 
       {job?.status === "done" ? (
@@ -70,7 +72,7 @@ export function VideoMaker({ url, onAuthRequired, onLimit }: { url: string; onAu
                 : "Starting your video..."
               : job?.stage || "Starting your video..."}
           </p>
-          <p className="text-sm text-muted-foreground mb-4">Usually ready in about a minute.</p>
+          <p className="text-sm text-muted-foreground mb-4">{job?.voice ? "Usually ready in two to three minutes." : "Usually ready in about a minute."}</p>
           <Progress value={job?.progress ?? 2} className="h-2" />
         </div>
       ) : (
@@ -117,13 +119,16 @@ export function VideoMaker({ url, onAuthRequired, onLimit }: { url: string; onAu
               </button>
             ))}
           </div>
+          <AudioOptions value={audio} onChange={setAudio} />
           <Turnstile onToken={onToken} />
           <div className="flex justify-center mt-4">
             <Button size="lg" onClick={start} disabled={turnstileEnabled && !token}>
               <Clapperboard className="w-4 h-4 mr-2" aria-hidden /> Create video
             </Button>
           </div>
-          <p className="text-center text-xs text-muted-foreground mt-3">1080p MP4, GIF and poster image. 15–30 seconds long.</p>
+          <p className="text-center text-xs text-muted-foreground mt-3">
+            1080p MP4, GIF and poster image. {audio.voice ? "About 30–50 seconds with the voice-over." : "15–30 seconds long."}
+          </p>
         </>
       )}
     </section>

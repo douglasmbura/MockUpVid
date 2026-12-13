@@ -16,6 +16,17 @@ export type CapturedPage = {
   pageHeight: number;
   /** Where the tour clicks on this page to reach the next one (page coordinates, CSS px). */
   next?: ClickTarget;
+  /** What the page says, for writing the voice-over script. */
+  content?: PageContent;
+};
+
+export type PageContent = {
+  description: string;
+  headings: string[];
+  /** Visible text from the top of the page down, trimmed. */
+  text: string;
+  /** Button and call-to-action labels. */
+  actions: string[];
 };
 
 export type CaptureOptions = {
@@ -115,6 +126,48 @@ async function pickNavTargets(page: Page, count: number): Promise<Array<ClickTar
   return candidates.slice(0, count);
 }
 
+/** Reads what the page says: meta description, headings, CTA labels and the main visible text. */
+export async function readContent(page: Page, maxChars = 3500): Promise<PageContent> {
+  const content = await page
+    .evaluate((limit) => {
+      const clean = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").trim();
+      const visible = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const st = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none";
+      };
+      const meta =
+        document.querySelector<HTMLMetaElement>("meta[name='description']")?.content ||
+        document.querySelector<HTMLMetaElement>("meta[property='og:description']")?.content ||
+        "";
+      const uniq = (xs: string[]) => Array.from(new Set(xs.filter(Boolean)));
+      const headings = uniq(
+        Array.from(document.querySelectorAll("h1, h2, h3"))
+          .filter(visible)
+          .map((h) => clean((h as HTMLElement).innerText).slice(0, 140)),
+      ).slice(0, 24);
+      const actions = uniq(
+        Array.from(document.querySelectorAll("a[class*='btn' i], a[class*='button' i], button, [role='button']"))
+          .filter(visible)
+          .map((b) => clean((b as HTMLElement).innerText).slice(0, 40))
+          .filter((t) => t.length > 1 && t.length <= 40),
+      ).slice(0, 16);
+      const main = document.querySelector("main") ?? document.body;
+      const blocks = Array.from(main.querySelectorAll("h1, h2, h3, h4, p, li, blockquote, figcaption, td"))
+        .filter((el) => visible(el) && !el.closest("nav, footer, [aria-hidden='true'], script, style, noscript"))
+        .map((el) => clean((el as HTMLElement).innerText))
+        .filter((t) => t.length > 2);
+      let text = "";
+      for (const b of uniq(blocks)) {
+        if (text.length + b.length > limit) break;
+        text += b + "\n";
+      }
+      return { description: clean(meta).slice(0, 300), headings, text: text.trim(), actions };
+    }, maxChars)
+    .catch(() => null);
+  return content ?? { description: "", headings: [], text: "", actions: [] };
+}
+
 async function snapshot(page: Page, device: DeviceKind, file: string) {
   const cfg = DEVICES[device];
   const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -189,6 +242,7 @@ export async function captureTour(opts: CaptureOptions): Promise<CapturedPage[]>
       const file = `${outDir}/${device}-${i}.png`;
       const title = (await page.title().catch(() => "")) || new URL(page.url()).hostname;
       const pageHeight = await snapshot(page, device, file);
+      const content = await readContent(page);
       const captured: CapturedPage = {
         url: page.url(),
         title,
@@ -196,6 +250,7 @@ export async function captureTour(opts: CaptureOptions): Promise<CapturedPage[]>
         viewportWidth: cfg.width,
         viewportHeight: cfg.height,
         pageHeight,
+        content,
       };
       pages.push(captured);
 

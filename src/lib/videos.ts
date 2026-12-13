@@ -29,6 +29,10 @@ export type VideoJob = {
   title: string | null;
   outputs: { mp4?: string; gif?: string; poster?: string; pages?: string[] };
   watermark: boolean;
+  /** Voice id when the video has a voice-over. */
+  voice: string | null;
+  /** Music track id when the video has background music. */
+  music: string | null;
   queuePosition?: number;
   createdAt: string;
 };

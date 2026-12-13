@@ -5,6 +5,8 @@ import { runJob, type JobInput } from "./pipeline.js";
 import { getBundle } from "./render.js";
 import { describeError, normalizeSupabaseUrl } from "./config.js";
 import { gb, memoryLimitBytes, memoryReport } from "./memory.js";
+import { fetchTrack, syncMusic, syncVoiceSamples } from "./library.js";
+import { ttsProvider } from "./voices.js";
 
 const configured = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -22,7 +24,9 @@ const supabase = createClient(url, key, { auth: { persistSession: false, autoRef
 const WORKER_ID = `${hostname()}-${process.pid}`;
 const BUCKET = process.env.RENDERS_BUCKET || "renders";
 const POLL_MS = Number(process.env.POLL_INTERVAL_MS) || 1500;
+// Voice-over videos run longer (script, recording, a longer render).
 const JOB_TIMEOUT_MS = Number(process.env.JOB_TIMEOUT_MS) || 5 * 60 * 1000;
+const VOICE_JOB_TIMEOUT_MS = Number(process.env.VOICE_JOB_TIMEOUT_MS) || 9 * 60 * 1000;
 
 // Repeated identical errors are logged once a minute, not on every poll.
 const lastLogged = new Map<string, number>();
@@ -86,17 +90,17 @@ async function processNext(): Promise<boolean> {
   if (!job) return false;
 
   const started = Date.now();
-  console.log(`[${job.id}] ${job.url} style=${job.style} aspect=${job.aspect}`);
+  console.log(`[${job.id}] ${job.url} style=${job.style} aspect=${job.aspect} voice=${job.voice ?? "-"} music=${job.music ?? "-"}`);
   const progress = progressReporter(job.id);
   try {
     const result = await Promise.race([
-      runJob(job, upload, progress.report),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Rendering took too long.")), JOB_TIMEOUT_MS)),
+      runJob(job, upload, progress.report, (id, dir) => fetchTrack(supabase, id, dir)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Rendering took too long.")), job.voice ? VOICE_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS)),
     ]);
     await progress.flush();
     await supabase
       .from("render_jobs")
-      .update({ status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, finished_at: new Date().toISOString() })
+      .update({ status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, script: result.script, finished_at: new Date().toISOString() })
       .eq("id", job.id);
     status.jobsDone += 1;
     console.log(`[${job.id}] done in ${((Date.now() - started) / 1000).toFixed(1)}s (${memoryReport()})`);
@@ -136,6 +140,17 @@ async function main() {
     throw err;
   }
   console.log(`Ready. Waiting for jobs. (${memoryReport()})`);
+  console.log(
+    `Voice-over: ${ttsProvider() === "elevenlabs" ? "ElevenLabs" : "built-in Kokoro voices"}; script writer: ${
+      process.env.ANTHROPIC_API_KEY?.trim() ? "Claude" : "page headings (set ANTHROPIC_API_KEY for written scripts)"
+    }.`,
+  );
+  if (process.env.LIBRARY_SYNC !== "false") {
+    // Voice samples first (about 30 s, only when missing): the voice engine shouldn't share memory with a render.
+    await syncVoiceSamples(supabase).catch((e) => console.error("voice samples:", e));
+    // The music import is light (ffmpeg) and runs in the background while jobs are processed.
+    void syncMusic(supabase).catch((e) => console.error("music library:", e));
+  }
   let stopping = false;
   process.on("SIGTERM", () => (stopping = true));
   process.on("SIGINT", () => (stopping = true));

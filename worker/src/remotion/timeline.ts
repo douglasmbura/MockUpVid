@@ -1,4 +1,4 @@
-import { FPS, type TourPage, type WalkthroughProps } from "./types";
+import { FPS, type Timing, type TourPage, type VideoAudio, type WalkthroughProps } from "./types";
 
 export const INTRO = Math.round(1.5 * FPS);
 export const OUTRO = Math.round(2 * FPS);
@@ -33,14 +33,24 @@ function scrollFrames(scrollMax: number, pageCount: number) {
   return Math.round(Math.min(max, Math.max(min, scrollMax / 600)) * FPS);
 }
 
-export function buildSegments(pages: TourPage[]): Segment[] {
+export const introFrames = (timing?: Timing) => Math.max(INTRO, timing?.intro ?? 0);
+export const outroFrames = (timing?: Timing) => Math.max(OUTRO, timing?.outro ?? 0);
+
+/**
+ * Lays out the tour. `timing.pageMin[i]` is how many frames page i must stay on screen before
+ * the cursor heads for the next link (or the outro starts): scrolling is slowed to fill it.
+ */
+export function buildSegments(pages: TourPage[], timing?: Timing): Segment[] {
   const segments: Segment[] = [];
-  let t = INTRO;
+  let t = introFrames(timing);
   pages.forEach((page, index) => {
     const scrollMax = Math.max(0, page.pageHeight - page.viewportHeight);
     const scrollStart = ENTER + HOLD;
-    const scrollEnd = scrollStart + (scrollMax > 0 ? scrollFrames(scrollMax, pages.length) : 0);
+    let scrollEnd = scrollStart + (scrollMax > 0 ? scrollFrames(scrollMax, pages.length) : 0);
     const hasNext = !!page.next && index < pages.length - 1;
+    // Narration may run while the cursor travels, but must end before the click (or the outro).
+    const available = hasNext ? scrollEnd + SCROLL_UP + CURSOR : scrollEnd + END_HOLD;
+    scrollEnd += Math.max(0, Math.round(timing?.pageMin[index] ?? 0) - available);
     const scrollUpEnd = hasNext ? scrollEnd + SCROLL_UP : scrollEnd;
     const cursorEnd = hasNext ? scrollUpEnd + CURSOR : scrollUpEnd;
     const clickEnd = hasNext ? cursorEnd + CLICK : cursorEnd + END_HOLD;
@@ -50,10 +60,36 @@ export function buildSegments(pages: TourPage[]): Segment[] {
   return segments;
 }
 
-export function totalFrames(props: WalkthroughProps): number {
+/** The pages the main device tours (desktop, or the phone for 9:16). */
+export function primaryPages<T>(props: Pick<WalkthroughProps, "style" | "aspect"> & { desktop: T[]; mobile: T[] }): T[] {
   const primary = props.style === "duo" || props.aspect !== "9:16" ? props.desktop : props.mobile;
-  const pages = primary.length ? primary : props.desktop.length ? props.desktop : props.mobile;
-  const segs = buildSegments(pages);
-  const last = segs[segs.length - 1];
-  return (last ? last.start + last.duration : INTRO) + OUTRO;
+  return primary.length ? primary : props.desktop.length ? props.desktop : props.mobile;
 }
+
+export function totalFrames(props: WalkthroughProps): number {
+  const segs = buildSegments(primaryPages(props), props.timing);
+  const last = segs[segs.length - 1];
+  return (last ? last.start + last.duration : introFrames(props.timing)) + outroFrames(props.timing);
+}
+
+const DUCK_ATTACK = 8;
+const DUCK_RELEASE = 20;
+
+/** 1 while someone is speaking, easing to 0 around each line, so the music dips under the voice. */
+export function duckAmount(frame: number, clips: VideoAudio["narration"]): number {
+  let d = 0;
+  for (const c of clips) {
+    const end = c.from + c.frames;
+    const v =
+      frame < c.from - DUCK_ATTACK || frame > end + DUCK_RELEASE
+        ? 0
+        : frame < c.from
+          ? (frame - (c.from - DUCK_ATTACK)) / DUCK_ATTACK
+          : frame <= end
+            ? 1
+            : 1 - (frame - end) / DUCK_RELEASE;
+    d = Math.max(d, v);
+  }
+  return d;
+}
+
