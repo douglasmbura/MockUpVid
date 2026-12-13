@@ -98,10 +98,10 @@ async function processNext(): Promise<boolean> {
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Rendering took too long.")), job.voice ? VOICE_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS)),
     ]);
     await progress.flush();
-    await supabase
-      .from("render_jobs")
-      .update({ status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, script: result.script, finished_at: new Date().toISOString() })
-      .eq("id", job.id);
+    const done = { status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, finished_at: new Date().toISOString() };
+    const saved = await supabase.from("render_jobs").update({ ...done, script: result.script }).eq("id", job.id);
+    // Before the voice-over migration there is no script column: save the rest.
+    if (saved.error) await supabase.from("render_jobs").update(done).eq("id", job.id);
     status.jobsDone += 1;
     console.log(`[${job.id}] done in ${((Date.now() - started) / 1000).toFixed(1)}s (${memoryReport()})`);
   } catch (err) {
