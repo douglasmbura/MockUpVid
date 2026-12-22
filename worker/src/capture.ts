@@ -1,4 +1,4 @@
-import { chromium, type Browser, type Page } from "playwright-core";
+import { chromium, errors, type Browser, type Page } from "playwright-core";
 import { isBlockedDomain, isPublicHost } from "./safety.js";
 
 export type DeviceKind = "desktop" | "mobile";
@@ -168,18 +168,100 @@ export async function readContent(page: Page, maxChars = 3500): Promise<PageCont
   return content ?? { description: "", headings: [], text: "", actions: [] };
 }
 
+/**
+ * Lets us slow down and stop a page's requestAnimationFrame loops. The worker has no GPU, so a WebGL or
+ * canvas animation keeps the renderer so busy that a screenshot can wait forever for its turn.
+ * - Once frames take longer than 100 ms, the page only gets one now and then, leaving time for everything else.
+ * - While frozen it gets none. Resize events are hidden too: a full-page shot fires one, and canvases
+ *   clear themselves on it.
+ */
+const FREEZE_SCRIPT = `(() => {
+  const raf = window.requestAnimationFrame.bind(window);
+  const caf = window.cancelAnimationFrame.bind(window);
+  const later = window.setTimeout.bind(window);
+  const pending = new Map();
+  let frozen = false, nextId = 1, resumeAt = 0;
+  window.requestAnimationFrame = (cb) => {
+    const id = nextId++;
+    if (frozen) return id;
+    const ask = () => {
+      if (frozen || !pending.has(id)) return;
+      const from = performance.now();
+      pending.set(id, raf((t) => {
+        pending.delete(id);
+        if (frozen) return;
+        const took = performance.now() - from;
+        if (took > 100) resumeAt = performance.now() + Math.min(1000, took * 3);
+        cb(t);
+      }));
+    };
+    pending.set(id, 0);
+    const wait = resumeAt - performance.now();
+    if (wait > 0) later(ask, wait); else ask();
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    const real = pending.get(id);
+    pending.delete(id);
+    if (real) caf(real);
+  };
+  window.addEventListener("resize", (e) => { if (frozen) e.stopImmediatePropagation(); }, true);
+  Object.defineProperty(window, "__mockupvidFreeze", { value: () => { frozen = true; } });
+})();`;
+
+async function freezeAnimations(page: Page) {
+  const all = Promise.all(page.frames().map((f) => f.evaluate("window.__mockupvidFreeze?.()").catch(() => undefined)));
+  // A stuck third-party frame must not hold up the capture.
+  await Promise.race([all, page.waitForTimeout(10_000)]).catch(() => undefined);
+}
+
+// Effects that are very slow to draw without a GPU. Only removed when the faithful shot timed out.
+const LIGHT_CSS = "*,*::before,*::after{filter:none!important;backdrop-filter:none!important;mix-blend-mode:normal!important}";
+
+class ScreenshotStalledError extends Error {
+  constructor() {
+    super("Taking a picture of this website took too long.");
+  }
+}
+
 async function snapshot(page: Page, device: DeviceKind, file: string) {
   const cfg = DEVICES[device];
   const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   const pageHeight = Math.max(cfg.height, Math.min(fullHeight, MAX_PAGE_HEIGHT[device]));
   // Make fixed/sticky headers render once at the top instead of repeating down the full-page image.
   await page.addStyleTag({ content: "*{scroll-behavior:auto!important}" }).catch(() => undefined);
-  await page.screenshot({ path: file, clip: { x: 0, y: 0, width: cfg.width, height: pageHeight }, fullPage: true, animations: "disabled" });
+  await freezeAnimations(page);
+  const shot = { path: file, clip: { x: 0, y: 0, width: cfg.width, height: pageHeight }, fullPage: true, animations: "disabled" } as const;
+  try {
+    await page.screenshot({ ...shot, timeout: 20_000 });
+  } catch (e) {
+    if (!(e instanceof errors.TimeoutError)) throw e;
+    console.warn(`screenshot of ${page.url()} timed out, retrying without heavy effects`);
+    await page.addStyleTag({ content: LIGHT_CSS }).catch(() => undefined);
+    try {
+      await page.screenshot({ ...shot, scale: "css", timeout: 20_000 });
+    } catch (again) {
+      if (!(again instanceof errors.TimeoutError)) throw again;
+      console.error(`screenshot of ${page.url()} timed out twice`);
+      throw new ScreenshotStalledError();
+    }
+  }
   return pageHeight;
 }
 
 /** Visits the site like a person would and saves full-page screenshots plus click targets. */
 export async function captureTour(opts: CaptureOptions): Promise<CapturedPage[]> {
+  try {
+    return await captureOnce(opts);
+  } catch (e) {
+    if (!(e instanceof ScreenshotStalledError)) throw e;
+    // Chromium itself can get stuck on a busy server, even on a light page; a new one usually works.
+    console.warn(`capture of ${opts.url} (${opts.device}) stalled, starting over in a new browser`);
+    return captureOnce(opts);
+  }
+}
+
+async function captureOnce(opts: CaptureOptions): Promise<CapturedPage[]> {
   const { url, outDir, device, maxPages = 3, onProgress } = opts;
   const start = new URL(url);
   if (isBlockedDomain(start.hostname) || !(await isPublicHost(start.hostname))) {
@@ -204,6 +286,7 @@ export async function captureTour(opts: CaptureOptions): Promise<CapturedPage[]>
     });
     // tsx/esbuild adds __name() helpers to functions we pass to page.evaluate; define it in the page.
     await context.addInitScript("window.__name = window.__name || ((fn) => fn);");
+    await context.addInitScript(FREEZE_SCRIPT);
     // Block requests to private networks (SSRF protection) and heavy media we never show.
     await context.route("**/*", async (route) => {
       const req = route.request();
@@ -241,7 +324,16 @@ export async function captureTour(opts: CaptureOptions): Promise<CapturedPage[]>
 
       const file = `${outDir}/${device}-${i}.png`;
       const title = (await page.title().catch(() => "")) || new URL(page.url()).hostname;
-      const pageHeight = await snapshot(page, device, file);
+      let pageHeight: number;
+      try {
+        pageHeight = await snapshot(page, device, file);
+      } catch (e) {
+        if (i === 0) throw e;
+        // A later page failing shouldn't lose the video: end the tour on the page before it.
+        console.warn(`skipping ${page.url()}:`, e instanceof Error ? e.message : e);
+        delete pages[i - 1].next;
+        break;
+      }
       const content = await readContent(page);
       const captured: CapturedPage = {
         url: page.url(),
