@@ -1,8 +1,10 @@
-import type { TourPage } from "./types";
 import type { ScreenCanvas } from "./scene3d";
 
+/** A screenshot and the browser window it was taken in, in CSS px. */
+export type ScreenPage = { src: string; viewportWidth: number; viewportHeight: number; pageHeight: number };
+
 /** A captured page, decoded once into a canvas so frames don't decode the screenshot again. */
-export type PageBitmap = { canvas: HTMLCanvasElement; page: TourPage; topColor: string; topIsDark: boolean; tint: string };
+export type PageBitmap = { canvas: HTMLCanvasElement; page: ScreenPage; topColor: string; topIsDark: boolean; tint: string };
 
 /** The site's most present colour as a soft pastel for the studio backdrop; a cool grey when it has none. */
 function backdropTint(source: HTMLCanvasElement): string {
@@ -26,7 +28,7 @@ function backdropTint(source: HTMLCanvasElement): string {
   return weight[best] > 8 ? `hsl(${best * 15 + 7}, 42%, 87%)` : "hsl(215, 22%, 90%)";
 }
 
-export async function loadPage(page: TourPage): Promise<PageBitmap> {
+export async function loadPage(page: ScreenPage): Promise<PageBitmap> {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.src = page.src;
@@ -93,6 +95,14 @@ export function drawLaptopScreen(screen: ScreenCanvas, layers: Layer[], cursor: 
     ctx.stroke(arrow);
     ctx.restore();
   }
+  screen.texture.needsUpdate = true;
+}
+
+/** A screen the page fills completely: tablet and monitor. */
+export function drawFullScreen(screen: ScreenCanvas, layers: Layer[]) {
+  screen.ctx.fillStyle = "#fff";
+  screen.ctx.fillRect(0, 0, screen.width, screen.height);
+  drawPages(screen, layers, 0);
   screen.texture.needsUpdate = true;
 }
 

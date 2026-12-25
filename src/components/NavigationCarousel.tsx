@@ -8,7 +8,7 @@ import { DeviceFrame } from "./DeviceFrame";
 import { DeviceColorTheme } from "./DeviceColorPicker";
 import { ImagePreviewModal } from "./ImagePreviewModal";
 import { useToast } from "@/hooks/use-toast";
-import { elementToPng } from "@/lib/export-png";
+import { deviceToPng, type DeviceAngle } from "@/lib/device-image";
 
 interface NavigationCarouselProps {
   pages: Array<{
@@ -17,12 +17,14 @@ interface NavigationCarouselProps {
     title?: string;
   }>;
   colorTheme: DeviceColorTheme;
+  angle: DeviceAngle;
   deviceType: "mobile" | "tablet" | "laptop" | "desktop";
 }
 
 export const NavigationCarousel = ({
   pages,
   colorTheme,
+  angle,
   deviceType,
 }: NavigationCarouselProps) => {
   const { toast } = useToast();
@@ -46,7 +48,7 @@ export const NavigationCarousel = ({
     
     setIsCapturing(true);
     try {
-      const dataUrl = await elementToPng(frameRef.current);
+      const dataUrl = await deviceToPng(frameRef.current, deviceType, pages[currentIndex].screenshot, colorTheme, angle);
       setCapturedSnapshots((prev) => ({ ...prev, [currentIndex]: dataUrl }));
       
       toast({
@@ -94,7 +96,7 @@ export const NavigationCarousel = ({
       await new Promise((resolve) => setTimeout(resolve, 800));
 
       try {
-        snapshots[i] = await elementToPng(frameRef.current);
+        snapshots[i] = await deviceToPng(frameRef.current, deviceType, pages[i].screenshot, colorTheme, angle);
         setCapturedSnapshots((prev) => ({ ...prev, [i]: snapshots[i] }));
       } catch (error) {
         console.error(`Capture error for page ${i}:`, error);
@@ -222,6 +224,7 @@ export const NavigationCarousel = ({
               screenshot={currentPage.screenshot}
               isLoading={false}
               colorTheme={colorTheme}
+              angle={angle}
               onDownload={hasCapturedCurrent ? () => setPreviewIndex(currentIndex) : undefined}
               hasSnapshot={hasCapturedCurrent}
             />

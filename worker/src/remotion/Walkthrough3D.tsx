@@ -62,7 +62,11 @@ export const Walkthrough3D: React.FC<WalkthroughProps> = (props) => {
   const INTRO = introFrames(props.timing);
   const OUTRO = outroFrames(props.timing);
   const outroStart = durationInFrames - OUTRO;
-  const intro = interpolate(frame, [0, INTRO + 14], [0, 1], { ...clamp, easing: ease });
+  // A phone alone leaves half of a wide frame free: the title stays there for the whole video.
+  const beside = !hasLaptop && aspect === "16:9";
+  // Otherwise the device waits under the title until it has been read.
+  const introStart = beside ? 0 : INTRO * 0.5;
+  const intro = interpolate(frame, [introStart, INTRO + 22], [0, 1], { ...clamp, easing: ease });
   const outro = interpolate(frame, [outroStart, outroStart + 30], [0, 1], { ...clamp, easing: ease });
   // The phone beside a laptop tours its own page.
   const sidePage: TourPage | undefined = hasLaptop && hasPhone ? props.mobile[0] : undefined;
@@ -112,7 +116,7 @@ export const Walkthrough3D: React.FC<WalkthroughProps> = (props) => {
           ? { x: lerp(vw * 0.62, to.x, cursorT), y: lerp(560, to.y, cursorT) - Math.sin(cursorT * Math.PI) * 40, pressed }
           : null;
       drawLaptopScreen(laptop.screen, layers, cursor);
-      laptop.setOpen(lerp(lerp(4, 112, interpolate(frame, [6, INTRO + 8], [0, 1], { ...clamp, easing: ease })), 6, outro));
+      laptop.setOpen(lerp(lerp(4, 112, interpolate(frame, [introStart, INTRO + 16], [0, 1], { ...clamp, easing: ease })), 6, outro));
 
       const turn = interpolate(rel, [0, 45], [0, 1], { ...clamp, easing: ease });
       const yaw = idx > 0 && prev ? lerp(pageYaw(idx - 1, prev.duration + rel, pair), pageYaw(idx, rel, pair), turn) : pageYaw(idx, Math.max(0, rel), pair);
@@ -133,7 +137,7 @@ export const Walkthrough3D: React.FC<WalkthroughProps> = (props) => {
       if (sidePage) {
         const s = interpolate(frame, [INTRO, outroStart], [0, Math.max(0, sidePage.pageHeight - sidePage.viewportHeight)], { ...clamp, easing: ease });
         drawPhoneScreen(phone.screen, [layer(sidePage, s)]);
-        const inT = interpolate(frame, [INTRO - 8, INTRO + 24], [0, 1], { ...clamp, easing: ease }) * (1 - outro);
+        const inT = interpolate(frame, [INTRO + 2, INTRO + 32], [0, 1], { ...clamp, easing: ease }) * (1 - outro);
         const spot = PHONE_SPOT[aspect];
         phone.group.scale.setScalar(spot.scale);
         phone.group.position.set(spot.x + (1 - inT) * (aspect === "16:9" ? 2.6 : 0), spot.y + Math.sin(t * 1.3) * 0.018 - (aspect === "16:9" ? 0 : (1 - inT) * 4), spot.z);
@@ -144,17 +148,16 @@ export const Walkthrough3D: React.FC<WalkthroughProps> = (props) => {
         (shadow.material as THREE.MeshBasicMaterial).opacity = 0.45 * inT;
       } else {
         drawPhoneScreen(phone.screen, layers);
-        const wideFrame = aspect === "16:9";
-        const x = wideFrame ? 0.82 : 0;
+        const x = beside ? 0.82 : 0;
         // Turns in from its back, sways while the page scrolls, and turns away at the end.
         const spin = (1 - intro) * -Math.PI * 1.15;
         const sway = -0.3 + Math.sin(t * 0.55) * 0.3;
-        const exit = wideFrame ? 0 : outro;
-        phone.group.position.set(x, 0.95 + Math.sin(t * 1.2) * 0.018 + (1 - intro) * 0.35 - exit * 0.95, 0);
+        const room = beside ? 0 : Math.max(1 - intro, outro);
+        phone.group.position.set(x, 0.95 + Math.sin(t * 1.2) * 0.018 + (beside ? (1 - intro) * 0.35 : 0) - room * 0.95, 0);
         phone.group.rotation.set(Math.sin(t * 0.4) * 0.05, sway + spin - outro * 0.35, 0.03 * Math.sin(t * 0.5));
-        // The floor sinks with the phone when it makes room for the closing title.
+        // The floor sinks with the phone when it makes room for a title.
         shadow.position.set(x, Math.min(0.004, phone.group.position.y - 0.9), 0);
-        const visible = lerp(framing.phone * 1.25, framing.phone, intro) * (1 + exit * 0.35);
+        const visible = lerp(framing.phone * 1.25, framing.phone, intro) * (1 + outro * (beside ? 0 : 0.35));
         stage.aim(new THREE.Vector3(0, 0.93, 0), 0, 0.07, visible);
       }
     }
@@ -167,11 +170,9 @@ export const Walkthrough3D: React.FC<WalkthroughProps> = (props) => {
   const accent = "#0d7f75";
   const ink = "#0f172a";
   const host = siteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const titleIn = interpolate(frame, [2, 18], [0, 1], { ...clamp, easing: ease });
-  const titleOut = interpolate(frame, [INTRO - 8, INTRO + 6], [1, 0], clamp);
+  const titleIn = interpolate(frame, [0, 10], [0, 1], { ...clamp, easing: ease });
+  const titleOut = interpolate(frame, [INTRO * 0.55, INTRO * 0.55 + 10], [1, 0], clamp);
   const outroIn = interpolate(frame, [outroStart + 12, outroStart + 30], [0, 1], { ...clamp, easing: ease });
-  // A phone alone leaves half of a wide frame free: the title stays there for the whole video.
-  const beside = !hasLaptop && aspect === "16:9";
   const shown = beside ? titleIn : Math.max(titleIn * titleOut, outroIn);
   const titleSize = width * (aspect === "16:9" ? (beside ? 0.044 : 0.04) : 0.068) * Math.min(1, 26 / Math.max(1, siteTitle.length) + 0.25);
 

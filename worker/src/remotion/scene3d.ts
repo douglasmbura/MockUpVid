@@ -2,11 +2,14 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
+// This file also exists in the web app (src/lib/3d) for the screenshot mockups; a test keeps both copies the same.
 // 1 unit is roughly 10 cm. The worker has no GPU, so shadows are painted textures and the only
 // texture that changes per frame is the canvas on each device's screen.
 
 export const LAPTOP = { width: 3.2, depth: 2.2, base: 0.1, lidHeight: 2.06, lidThickness: 0.05, screenW: 3.104, screenH: 1.94 };
 export const PHONE = { width: 0.78, height: 1.64, thickness: 0.075, screenW: 0.738, screenH: 0.738 * (844 / 390) };
+export const TABLET = { width: 1.9, height: 2.61, thickness: 0.066, screenW: 1.76, screenH: 1.76 * (1151 / 820) };
+export const MONITOR = { width: 4.7, height: 2.98, thickness: 0.12, screenW: 4.58, screenH: 4.58 * (904 / 1440), lift: 0.78 };
 const FOV = 19;
 
 function roundedRect(w: number, h: number, r: number): THREE.Shape {
@@ -267,7 +270,59 @@ export function createPhone(color: string, screenPx = 720): Phone {
   return { group, screen };
 }
 
+export function createTablet(color: string, screenPx = 1200): Phone {
+  const { width, height, thickness, screenW, screenH } = TABLET;
+  const group = new THREE.Group();
+  const front = thickness / 2;
+  const frame = metal(color, 0.32);
+  const glass = new THREE.Mesh(face(width - 0.016, height - 0.016, 0.13), plastic("#020203", 0.3));
+  glass.position.z = front + 0.002;
+  const screen = screenCanvas(screenPx, Math.round((screenPx * screenH) / screenW));
+  const display = new THREE.Mesh(face(screenW, screenH, 0.07), new THREE.MeshBasicMaterial({ map: screen.texture, toneMapped: false }));
+  display.position.z = front + 0.005;
+  const camera = new THREE.Mesh(new THREE.CircleGeometry(0.011, 20), plastic("#1c2333", 0.1));
+  camera.position.set(0, height / 2 - 0.036, front + 0.005);
+  const power = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.014, 0.028, 2, 0.006), frame);
+  power.position.set(width / 2 - 0.3, height / 2, 0);
+  group.add(new THREE.Mesh(slab(width, height, 0.14, thickness, 0.013), frame), glass, display, camera, power);
+  for (const y of [0.92, 0.76]) {
+    const button = new THREE.Mesh(new RoundedBoxGeometry(0.014, 0.12, 0.028, 2, 0.006), frame);
+    button.position.set(width / 2, y, 0);
+    group.add(button);
+  }
+  return { group, screen };
+}
+
+/** A desktop monitor on an aluminium stand, standing on the floor. */
+export function createMonitor(color: string, screenPx = 1920): Phone {
+  const { width, height, thickness, screenW, screenH, lift } = MONITOR;
+  const group = new THREE.Group();
+  const body = metal(color, 0.34);
+  const y = lift + height / 2;
+  const front = thickness / 2;
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, px: number, py: number, pz: number) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(px, py, pz);
+    group.add(mesh);
+    return mesh;
+  };
+  const screen = screenCanvas(screenPx, Math.round((screenPx * screenH) / screenW));
+  add(slab(width, height, 0.1, thickness, 0.014), body, 0, y, 0);
+  add(face(width - 0.022, height - 0.022, 0.09), plastic("#020203", 0.3), 0, y, front + 0.003);
+  add(face(screenW, screenH, 0.04), new THREE.MeshBasicMaterial({ map: screen.texture, toneMapped: false }), 0, y, front + 0.007);
+  // The neck leans back from the foot to the middle of the screen's back.
+  const neck = add(slab(1.05, 2, 0.05, 0.07, 0.014), body, 0, 0.98, -0.42);
+  neck.rotation.x = 0.16;
+  const foot = add(slab(1.05, 1.15, 0.06, 0.05, 0.014), body, 0, 0.028, -0.12);
+  foot.rotation.x = -Math.PI / 2;
+  const shadow = floorShadow(1.15, 1.2, 0.55);
+  shadow.position.z = -0.12;
+  group.add(shadow);
+  return { group, screen };
+}
+
 export type Stage = {
+  canvas: HTMLCanvasElement;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   render: () => void;
@@ -275,6 +330,9 @@ export type Stage = {
   simplify: () => void;
   /** Looks at `target` from the given angles so that `visibleHeight` units fill the frame there. */
   aim: (target: THREE.Vector3, yaw: number, pitch: number, visibleHeight: number) => void;
+  /** True once the browser has taken the graphics context away; the stage must then be rebuilt. */
+  lost: () => boolean;
+  resize: (width: number, height: number) => void;
   dispose: () => void;
 };
 
@@ -295,8 +353,10 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
   scene.add(key);
   const camera = new THREE.PerspectiveCamera(FOV, width / height, 2, 80);
   return {
+    canvas,
     scene,
     camera,
+    lost: () => renderer.getContext().isContextLost(),
     simplify: () => {
       const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
       const room = new THREE.Scene();
@@ -336,9 +396,21 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       );
       camera.lookAt(target);
     },
+    resize: (w, h) => {
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    },
     dispose: () => renderer.dispose(),
   };
 }
 
+/** Filters a screen for a still picture, where it may be much smaller or larger than its canvas. */
+export function sharpen({ texture }: ScreenCanvas) {
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.anisotropy = 8;
+}
+
 /** A phone's shadow on the floor below it. */
-export const phoneShadow = () => floorShadow(PHONE.width * 0.8, 0.34, 0.34);
+export const phoneShadow = (width = PHONE.width) => floorShadow(width * 0.8, 0.34, 0.34);
