@@ -4,10 +4,11 @@ import { motion } from "framer-motion";
 import { Eye, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FRAME_SIZES, PHONE_STATUS_BAR, type DeviceType } from "@/lib/devices";
 import { DeviceColorTheme, getThemeColors } from "./DeviceColorPicker";
 
 interface DeviceFrameProps {
-  type: "mobile" | "tablet" | "laptop" | "desktop";
+  type: DeviceType;
   screenshot?: string;
   isLoading?: boolean;
   colorTheme?: DeviceColorTheme;
@@ -16,9 +17,6 @@ interface DeviceFrameProps {
 }
 
 type DeviceConfig = {
-  width: number;
-  height: number;
-  bezel: number;
   borderRadius: number;
   notch: boolean;
   hasBase?: boolean;
@@ -27,31 +25,19 @@ type DeviceConfig = {
 
 const deviceConfigs: Record<DeviceFrameProps["type"], DeviceConfig> = {
   mobile: {
-    width: 180,
-    height: 360,
-    bezel: 12,
     borderRadius: 24,
     notch: true,
   },
   tablet: {
-    width: 280,
-    height: 380,
-    bezel: 16,
     borderRadius: 20,
     notch: false,
   },
   laptop: {
-    width: 400,
-    height: 260,
-    bezel: 12,
     borderRadius: 12,
     notch: false,
     hasBase: true,
   },
   desktop: {
-    width: 480,
-    height: 300,
-    bezel: 16,
     borderRadius: 8,
     notch: false,
     hasStand: true,
@@ -59,7 +45,7 @@ const deviceConfigs: Record<DeviceFrameProps["type"], DeviceConfig> = {
 };
 
 export const DeviceFrame = ({ type, screenshot, isLoading, colorTheme = "space-gray", onDownload, hasSnapshot }: DeviceFrameProps) => {
-  const config = deviceConfigs[type];
+  const config = { ...deviceConfigs[type], ...FRAME_SIZES[type] };
   const themeColors = getThemeColors(colorTheme);
 
   const handleDownload = () => {
@@ -86,21 +72,23 @@ export const DeviceFrame = ({ type, screenshot, isLoading, colorTheme = "space-g
           background: themeColors.gradient,
         }}
       >
-        {/* Notch for mobile */}
-        {config.notch && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 w-16 h-5 bg-black rounded-full z-10" />
-        )}
 
         {/* Screen area */}
         <div
-          className="relative w-full h-full overflow-hidden"
+          className="relative w-full h-full overflow-hidden flex flex-col"
           style={{
             borderRadius: config.borderRadius - 8,
             background: "#0f0f14",
           }}
         >
+          {/* Status bar with the camera cutout, above the website like on a real phone */}
+          {config.notch && (
+            <div className="relative w-full shrink-0 bg-black" style={{ height: PHONE_STATUS_BAR }}>
+              <div className="absolute top-1.5 left-1/2 -translate-x-1/2 w-12 h-3 bg-neutral-800 rounded-full" />
+            </div>
+          )}
           {isLoading ? (
-            <div className="w-full h-full flex flex-col p-3 gap-2 bg-secondary/30">
+            <div className="w-full flex-1 min-h-0 flex flex-col p-3 gap-2 bg-secondary/30">
               {/* Skeleton header */}
               <div className="flex items-center gap-2">
                 <Skeleton className="h-3 w-3 rounded-full" />
@@ -126,10 +114,10 @@ export const DeviceFrame = ({ type, screenshot, isLoading, colorTheme = "space-g
             <img
               src={screenshot}
               alt={`${type} preview`}
-              className="w-full h-full object-cover object-top"
+              className="block w-full flex-1 min-h-0 object-cover object-top"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-secondary/50">
+            <div className="w-full flex-1 min-h-0 flex items-center justify-center bg-secondary/50">
               <div className="text-center text-muted-foreground">
                 <div className="text-sm font-medium capitalize">{type}</div>
                 <div className="text-xs mt-1">No preview</div>
@@ -141,7 +129,7 @@ export const DeviceFrame = ({ type, screenshot, isLoading, colorTheme = "space-g
         {/* Home button for tablet */}
         {type === "tablet" && (
           <div 
-            className="absolute bottom-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full border-2"
+            className="absolute bottom-[3px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border"
             style={{ borderColor: themeColors.border }}
           />
         )}

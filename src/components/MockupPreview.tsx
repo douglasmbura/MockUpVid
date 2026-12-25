@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, forwardRef, useImperativeHandle } from "react";
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
 import { motion } from "framer-motion";
 import { DeviceFrame } from "./DeviceFrame";
 import { DeviceColorPicker, DeviceColorTheme } from "./DeviceColorPicker";
@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { elementToPng } from "@/lib/export-png";
+import { useDevicePages } from "@/hooks/use-device-pages";
+import type { DeviceType } from "@/lib/devices";
 
 interface NavigationPage {
   url: string;
@@ -27,6 +30,8 @@ interface MockupPreviewProps {
   };
   navigationFrames?: string[];
   navigationPages?: NavigationPage[];
+  /** The captured website, needed to capture its pages in phone and tablet layouts. */
+  siteUrl?: string;
   isCapturing?: boolean;
   isLoading?: boolean;
   onCaptureComplete?: (snapshots: Record<string, string>) => void;
@@ -37,7 +42,7 @@ export interface MockupPreviewHandle {
 }
 
 export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>(
-  ({ screenshots, navigationFrames = [], navigationPages = [], isCapturing, isLoading, onCaptureComplete }, ref) => {
+  ({ screenshots, navigationFrames = [], navigationPages = [], siteUrl, isCapturing, isLoading, onCaptureComplete }, ref) => {
     const { toast } = useToast();
     const [colorTheme, setColorTheme] = useState<DeviceColorTheme>("space-gray");
     const [viewMode, setViewMode] = useState<"devices" | "walkthrough">("devices");
@@ -59,15 +64,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
         if (!element) continue;
 
         try {
-          const canvas = await (await import("html2canvas")).default(element, {
-            backgroundColor: null,
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            allowTaint: true,
-          });
-
-          snapshots[type] = canvas.toDataURL("image/png");
+          snapshots[type] = await elementToPng(element);
         } catch (error) {
           console.error(`Snapshot capture error for ${type}:`, error);
         }
@@ -173,6 +170,43 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
           title: `Page ${idx + 1}`,
         }));
 
+    // The crawl captures desktop layouts, so phones and tablets get their own captures of the same pages.
+    const { get: getDevicePages, load: loadDevicePages } = useDevicePages(siteUrl, navigationPages, screenshots);
+    useEffect(() => {
+      if (viewMode !== "walkthrough") return;
+      void loadDevicePages("mobile");
+      void loadDevicePages("tablet");
+    }, [viewMode, loadDevicePages]);
+
+    const renderCarousel = (type: DeviceType) => {
+      if (type === "laptop" || type === "desktop") {
+        return <NavigationCarousel pages={effectiveNavigationPages} colorTheme={colorTheme} deviceType={type} />;
+      }
+      const entry = getDevicePages(type);
+      if (entry?.status === "ready") {
+        return <NavigationCarousel pages={entry.pages} colorTheme={colorTheme} deviceType={type} />;
+      }
+      if (entry?.status === "failed") {
+        return (
+          <div className="flex max-w-[280px] flex-col items-center gap-4">
+            <DeviceFrame type={type} colorTheme={colorTheme} />
+            <p className="text-center text-xs text-muted-foreground">
+              The {type} pages couldn&apos;t be captured. {entry.error}
+            </p>
+            <Button size="sm" variant="outline" className="text-xs" onClick={() => void loadDevicePages(type, true)}>
+              Try again
+            </Button>
+          </div>
+        );
+      }
+      return (
+        <div className="flex flex-col items-center gap-4" aria-live="polite">
+          <DeviceFrame type={type} isLoading colorTheme={colorTheme} />
+          <p className="text-xs text-muted-foreground">Capturing the {type} layout...</p>
+        </div>
+      );
+    };
+
     return (
       <motion.div
         initial={{ opacity: 0 }}
@@ -237,7 +271,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
 
         {/* Device grid view */}
         {viewMode === "devices" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 items-end justify-items-center">
+          <div className="flex flex-wrap items-end justify-center gap-x-12 gap-y-10">
             {(["mobile", "tablet", "laptop", "desktop"] as const).map((type) => (
               <div
                 key={type}
@@ -264,17 +298,13 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
 
         {/* Walkthrough carousel view */}
         {viewMode === "walkthrough" && hasNavigationPages && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 items-start justify-items-center">
+          <div className="flex flex-wrap items-start justify-center gap-x-12 gap-y-10">
             {(["mobile", "tablet", "laptop", "desktop"] as const).map((type) => (
               <div key={type} className="flex flex-col items-center">
                 <h3 className="text-sm font-medium text-muted-foreground mb-4 capitalize">
                   {type}
                 </h3>
-                <NavigationCarousel
-                  pages={effectiveNavigationPages}
-                  colorTheme={colorTheme}
-                  deviceType={type}
-                />
+                {renderCarousel(type)}
               </div>
             ))}
           </div>

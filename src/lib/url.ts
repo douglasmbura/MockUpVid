@@ -26,6 +26,12 @@ export function normalizePublicUrl(input: unknown): string | null {
   return url.toString();
 }
 
+/** Whether two URLs are on the same website, ignoring a leading "www.". */
+export function isSameSite(a: string, b: string): boolean {
+  const host = (u: string) => new URL(u).hostname.toLowerCase().replace(/^www\./, "");
+  return host(a) === host(b);
+}
+
 /** Domains that may not be captured: URL_BLOCKLIST env (comma-separated), matching subdomains too. */
 export function isBlockedUrl(url: string): boolean {
   const host = new URL(url).hostname.toLowerCase();

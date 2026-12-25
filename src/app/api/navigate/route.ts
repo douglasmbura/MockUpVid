@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { crawlPages } from "@/lib/firecrawl";
-import { normalizePublicUrl } from "@/lib/url";
+import { capturePages, crawlPages } from "@/lib/firecrawl";
+import { isBlockedUrl, isSameSite, normalizePublicUrl } from "@/lib/url";
 import { jsonError } from "@/lib/api-errors";
 import { getAccountSummary } from "@/lib/account";
 import { canNavigate } from "@/lib/plans";
@@ -14,6 +14,7 @@ export const maxDuration = 90;
 /**
  * Crawls a few pages of a site for the walkthrough view. Only allowed for a URL the caller
  * captured in the last 15 minutes, so it is covered by that capture's credit.
+ * With `device` ("mobile" or "tablet") and `pages`, captures those pages in that device's layout instead of crawling.
  * Sign-in on: paid plans only. Sign-in off: available to guests.
  */
 export async function POST(request: Request) {
@@ -21,6 +22,14 @@ export async function POST(request: Request) {
   const url = normalizePublicUrl(body?.url);
   if (!url) return jsonError(400, "Enter a valid public website URL.");
   const maxPages = Math.min(Math.max(Number(body?.maxPages) || 5, 1), 5);
+
+  const device = body?.device === "mobile" || body?.device === "tablet" ? body.device : null;
+  let devicePages: string[] = [];
+  if (device) {
+    const requested: unknown[] = Array.isArray(body?.pages) ? body.pages.slice(0, 5) : [];
+    devicePages = requested.map(normalizePublicUrl).filter((p): p is string => !!p && isSameSite(p, url) && !isBlockedUrl(p));
+    if (!devicePages.length) return jsonError(400, "No pages to capture.");
+  }
 
   if (AUTH_ENABLED) {
     const supabase = await createClient();
@@ -47,7 +56,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const pages = await crawlPages(url, maxPages);
+    const pages = device ? await capturePages(devicePages, device) : await crawlPages(url, maxPages);
     return NextResponse.json({ success: true, pages });
   } catch (err) {
     console.error("navigate failed", err);
