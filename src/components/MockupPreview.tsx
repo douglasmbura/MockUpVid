@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { elementToPng } from "@/lib/export-png";
+import { DeviceAnglePicker } from "./DeviceAnglePicker";
+import { deviceToPng, type DeviceAngle } from "@/lib/device-image";
 import { useDevicePages } from "@/hooks/use-device-pages";
 import type { DeviceType } from "@/lib/devices";
 
@@ -45,6 +46,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
   ({ screenshots, navigationFrames = [], navigationPages = [], siteUrl, isCapturing, isLoading, onCaptureComplete }, ref) => {
     const { toast } = useToast();
     const [colorTheme, setColorTheme] = useState<DeviceColorTheme>("space-gray");
+    const [angle, setAngle] = useState<DeviceAngle>("right");
     const [viewMode, setViewMode] = useState<"devices" | "walkthrough">("devices");
     const [capturedSnapshots, setCapturedSnapshots] = useState<Record<string, string>>({});
     const [isDownloadingAll, setIsDownloadingAll] = useState(false);
@@ -56,7 +58,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
     const deviceRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
     const captureSnapshots = async (): Promise<Record<string, string>> => {
-      const deviceTypes = ["mobile", "tablet", "laptop", "desktop"];
+      const deviceTypes = ["mobile", "tablet", "laptop", "desktop"] as const;
       const snapshots: Record<string, string> = {};
 
       for (const type of deviceTypes) {
@@ -64,7 +66,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
         if (!element) continue;
 
         try {
-          snapshots[type] = await elementToPng(element);
+          snapshots[type] = await deviceToPng(element, type, screenshots[type], colorTheme, angle);
         } catch (error) {
           console.error(`Snapshot capture error for ${type}:`, error);
         }
@@ -180,11 +182,11 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
 
     const renderCarousel = (type: DeviceType) => {
       if (type === "laptop" || type === "desktop") {
-        return <NavigationCarousel pages={effectiveNavigationPages} colorTheme={colorTheme} deviceType={type} />;
+        return <NavigationCarousel pages={effectiveNavigationPages} colorTheme={colorTheme} angle={angle} deviceType={type} />;
       }
       const entry = getDevicePages(type);
       if (entry?.status === "ready") {
-        return <NavigationCarousel pages={entry.pages} colorTheme={colorTheme} deviceType={type} />;
+        return <NavigationCarousel pages={entry.pages} colorTheme={colorTheme} angle={angle} deviceType={type} />;
       }
       if (entry?.status === "failed") {
         return (
@@ -228,6 +230,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
+            <DeviceAnglePicker value={angle} onChange={setAngle} />
             <DeviceColorPicker selectedTheme={colorTheme} onThemeChange={setColorTheme} />
 
             {isDownloadingAll ? (
@@ -284,6 +287,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
                   screenshot={screenshots[type]}
                   isLoading={isLoading}
                   colorTheme={colorTheme}
+                  angle={angle}
                   onDownload={
                     capturedSnapshots[type]
                       ? () => openImagePreview(type)

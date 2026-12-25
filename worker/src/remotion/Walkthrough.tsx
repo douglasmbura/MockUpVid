@@ -4,9 +4,9 @@ import { BrowserWindow, Cursor, Phone } from "./Devices";
 import { buildSegments, duckAmount, introFrames, outroFrames, type Segment } from "./timeline";
 import type { Timing, TourPage, VideoAudio, WalkthroughProps } from "./types";
 
-const ease = Easing.bezier(0.45, 0, 0.2, 1);
-const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-const FONT = "Inter, 'SF Pro Display', system-ui, sans-serif";
+export const ease = Easing.bezier(0.45, 0, 0.2, 1);
+export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+export const FONT = "Inter, 'SF Pro Display', system-ui, sans-serif";
 
 function scrollAt(seg: Segment, rel: number, isLast: boolean): number {
   if (rel < seg.scrollStart) return 0;
@@ -16,7 +16,7 @@ function scrollAt(seg: Segment, rel: number, isLast: boolean): number {
 }
 
 /** Everything the screen, cursor and camera need for the current frame. */
-function useTour(pages: TourPage[], timing?: Timing) {
+export function useTour(pages: TourPage[], timing?: Timing) {
   const frame = useCurrentFrame();
   const segments = buildSegments(pages, timing);
   const idx = Math.max(0, segments.findLastIndex((s) => frame >= s.start));
@@ -87,7 +87,7 @@ const Background: React.FC<{ style: WalkthroughProps["style"] }> = ({ style }) =
   );
 };
 
-const Watermark: React.FC<{ dark: boolean }> = ({ dark }) => (
+export const Watermark: React.FC<{ dark: boolean }> = ({ dark }) => (
   <div
     style={{
       position: "absolute",
@@ -113,7 +113,7 @@ const MUSIC_ALONE = 0.85;
 const MUSIC_BETWEEN_LINES = 0.55;
 const MUSIC_UNDER_VOICE = 0.2;
 /** Narration lines plus looped background music that ducks under the voice and fades at both ends. */
-const Soundtrack: React.FC<{ audio: VideoAudio }> = ({ audio }) => {
+export const Soundtrack: React.FC<{ audio: VideoAudio }> = ({ audio }) => {
   const { durationInFrames, fps } = useVideoConfig();
   const voiced = audio.narration.length > 0;
   const musicVolume = (f: number) => {
@@ -135,7 +135,7 @@ const Soundtrack: React.FC<{ audio: VideoAudio }> = ({ audio }) => {
 };
 
 /** The sentence being spoken, as a caption near the bottom of the frame. */
-const Captions: React.FC<{ audio: VideoAudio; aspect: WalkthroughProps["aspect"] }> = ({ audio, aspect }) => {
+export const Captions: React.FC<{ audio: VideoAudio; aspect: WalkthroughProps["aspect"] }> = ({ audio, aspect }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const clip = audio.narration.find((c) => frame >= c.from && frame < c.from + c.frames + 6);

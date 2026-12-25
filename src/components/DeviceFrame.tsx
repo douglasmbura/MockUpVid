@@ -5,6 +5,7 @@ import { Eye, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FRAME_SIZES, PHONE_STATUS_BAR, type DeviceType } from "@/lib/devices";
+import { useDeviceImage, type DeviceAngle } from "@/lib/device-image";
 import { DeviceColorTheme, getThemeColors } from "./DeviceColorPicker";
 
 interface DeviceFrameProps {
@@ -12,9 +13,13 @@ interface DeviceFrameProps {
   screenshot?: string;
   isLoading?: boolean;
   colorTheme?: DeviceColorTheme;
+  angle?: DeviceAngle;
   onDownload?: () => void;
   hasSnapshot?: boolean;
 }
+
+/** Height of the 3-D picture on the page, in CSS px. */
+const PICTURE_HEIGHT: Record<DeviceType, number> = { mobile: 392, tablet: 400, laptop: 290, desktop: 372 };
 
 type DeviceConfig = {
   borderRadius: number;
@@ -44,9 +49,11 @@ const deviceConfigs: Record<DeviceFrameProps["type"], DeviceConfig> = {
   },
 };
 
-export const DeviceFrame = ({ type, screenshot, isLoading, colorTheme = "space-gray", onDownload, hasSnapshot }: DeviceFrameProps) => {
+export const DeviceFrame = ({ type, screenshot, isLoading, colorTheme = "space-gray", angle = "right", onDownload, hasSnapshot }: DeviceFrameProps) => {
   const config = { ...deviceConfigs[type], ...FRAME_SIZES[type] };
   const themeColors = getThemeColors(colorTheme);
+
+  const picture = useDeviceImage(type, isLoading ? undefined : screenshot, colorTheme, angle);
 
   const handleDownload = () => {
     if (onDownload) {
@@ -61,6 +68,16 @@ export const DeviceFrame = ({ type, screenshot, isLoading, colorTheme = "space-g
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: type === "mobile" ? 0 : type === "tablet" ? 0.1 : type === "laptop" ? 0.2 : 0.3 }}
     >
+      {/* The 3-D device. The flat frame below shows while it is drawn, and in browsers without WebGL. */}
+      {picture && (
+        <img
+          src={picture}
+          alt={`Website on a ${type} device`}
+          className="mx-auto block w-auto max-w-full object-contain"
+          style={{ height: PICTURE_HEIGHT[type] }}
+        />
+      )}
+      {!picture && (<>
       {/* Device frame */}
       <div
         className="relative device-shadow"
@@ -179,6 +196,8 @@ export const DeviceFrame = ({ type, screenshot, isLoading, colorTheme = "space-g
           />
         </div>
       )}
+
+      </>)}
 
       {/* Device label and preview button */}
       <div className="flex items-center justify-center gap-2 mt-4">

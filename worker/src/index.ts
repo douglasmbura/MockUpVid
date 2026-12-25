@@ -6,6 +6,7 @@ import { getBundle } from "./render.js";
 import { describeError, normalizeSupabaseUrl } from "./config.js";
 import { gb, memoryLimitBytes, memoryReport } from "./memory.js";
 import { fetchTrack, syncMusic, syncVoiceSamples } from "./library.js";
+import { is3d } from "./remotion/timeline.js";
 import { ttsProvider } from "./voices.js";
 
 const configured = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
@@ -26,6 +27,8 @@ const BUCKET = process.env.RENDERS_BUCKET || "renders";
 const POLL_MS = Number(process.env.POLL_INTERVAL_MS) || 1500;
 // Voice-over videos run longer (script, recording, a longer render).
 const JOB_TIMEOUT_MS = Number(process.env.JOB_TIMEOUT_MS) || 5 * 60 * 1000;
+// 3-D devices take about twice as long to draw as the flat styles.
+const TIMEOUT_FACTOR_3D = 1.6;
 const VOICE_JOB_TIMEOUT_MS = Number(process.env.VOICE_JOB_TIMEOUT_MS) || 9 * 60 * 1000;
 
 // Repeated identical errors are logged once a minute, not on every poll.
@@ -95,7 +98,7 @@ async function processNext(): Promise<boolean> {
   try {
     const result = await Promise.race([
       runJob(job, upload, progress.report, (id, dir) => fetchTrack(supabase, id, dir)),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Rendering took too long.")), job.voice ? VOICE_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Rendering took too long.")), (job.voice ? VOICE_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS) * (is3d(job.style) ? TIMEOUT_FACTOR_3D : 1))),
     ]);
     await progress.flush();
     const done = { status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, finished_at: new Date().toISOString() };
