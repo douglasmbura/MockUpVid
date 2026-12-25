@@ -73,7 +73,7 @@ export const ImagePreviewModal = ({
           <img
             src={imageUrl}
             alt={`${deviceType} mockup`}
-            className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-2xl"
+            className="max-w-full max-h-[70vh] object-contain"
           />
         </div>
       </DialogContent>

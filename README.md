@@ -21,6 +21,7 @@ npm test && npm run typecheck && npm run lint
 | Website analysis (brief) and script writer | `src/app/api/analyze`, `src/app/api/script`, `src/lib/analyze.ts`, `src/lib/scriptwriter.ts` |
 | Main tool: analyze, then screenshots or video (client) | `src/components/MockupTool.tsx` |
 | Capture API (auth + monthly credits) | `src/app/api/capture`, `src/app/api/navigate`, `src/lib/firecrawl.ts` |
+| Device screen sizes and capture viewports | `src/lib/devices.ts` |
 | Sign-in (email magic link, Google) | `src/app/login`, `src/app/auth/*`, `src/proxy.ts` |
 | Plans and limits | `src/lib/plans.ts` |
 | Paddle checkout | `src/components/PricingPlans.tsx` |

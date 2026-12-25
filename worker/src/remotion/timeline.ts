@@ -1,4 +1,4 @@
-import { FPS, type Timing, type TourPage, type VideoAudio, type WalkthroughProps } from "./types";
+import { FPS, type Timing, type TourPage, type VideoAudio, type VideoStyle, type WalkthroughProps } from "./types";
 
 export const INTRO = Math.round(1.5 * FPS);
 export const OUTRO = Math.round(2 * FPS);
@@ -74,9 +74,20 @@ export function buildSegments(pages: TourPage[], timing?: Timing): Segment[] {
   return segments;
 }
 
-/** The pages the main device tours (desktop, or the phone for 9:16). */
+/** Styles drawn as real 3-D devices (Walkthrough3D) instead of flat frames. */
+export const is3d = (style: VideoStyle) => style === "laptop3d" || style === "phone3d" || style === "duo3d";
+
+/** Which captures a video shows: the tour runs on the desktop pages whenever there are any. */
+export function devicesFor({ style, aspect }: Pick<WalkthroughProps, "style" | "aspect">): { desktop: boolean; mobile: boolean } {
+  if (style === "duo" || style === "duo3d") return { desktop: true, mobile: true };
+  if (style === "laptop3d") return { desktop: true, mobile: false };
+  if (style === "phone3d") return { desktop: false, mobile: true };
+  return { desktop: aspect !== "9:16", mobile: aspect === "9:16" };
+}
+
+/** The pages the main device tours (desktop, or the phone when the video has no desktop). */
 export function primaryPages<T>(props: Pick<WalkthroughProps, "style" | "aspect"> & { desktop: T[]; mobile: T[] }): T[] {
-  const primary = props.style === "duo" || props.aspect !== "9:16" ? props.desktop : props.mobile;
+  const primary = devicesFor(props).desktop ? props.desktop : props.mobile;
   return primary.length ? primary : props.desktop.length ? props.desktop : props.mobile;
 }
 

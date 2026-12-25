@@ -1,4 +1,4 @@
-export type VideoStyle = "clean" | "aurora" | "midnight" | "duo";
+export type VideoStyle = "clean" | "aurora" | "midnight" | "duo" | "laptop3d" | "phone3d" | "duo3d";
 export type Aspect = "16:9" | "9:16" | "1:1";
 
 export type TourPage = {

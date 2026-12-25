@@ -1,7 +1,8 @@
 import React from "react";
 import { Composition } from "remotion";
 import { Walkthrough } from "./Walkthrough";
-import { totalFrames } from "./timeline";
+import { Walkthrough3D } from "./Walkthrough3D";
+import { is3d, totalFrames } from "./timeline";
 import { DIMENSIONS, FPS, type WalkthroughProps } from "./types";
 
 const defaultProps: WalkthroughProps = {
@@ -14,10 +15,12 @@ const defaultProps: WalkthroughProps = {
   mobile: [],
 };
 
+const Video: React.FC<WalkthroughProps> = (props) => (is3d(props.style) ? <Walkthrough3D {...props} /> : <Walkthrough {...props} />);
+
 export const Root: React.FC = () => (
   <Composition
     id="Walkthrough"
-    component={Walkthrough as unknown as React.FC<Record<string, unknown>>}
+    component={Video as unknown as React.FC<Record<string, unknown>>}
     fps={FPS}
     width={1920}
     height={1080}

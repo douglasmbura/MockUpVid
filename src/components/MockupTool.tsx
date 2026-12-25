@@ -293,6 +293,7 @@ export function MockupTool() {
               screenshots={screenshots}
               navigationFrames={navigationPages.map((p) => p.screenshot)}
               navigationPages={navigationPages}
+              siteUrl={analysis?.url ?? undefined}
               isCapturing={isCapturing}
               isLoading={isLoading}
             />

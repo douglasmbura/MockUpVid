@@ -16,8 +16,11 @@ Turns a URL into a walkthrough video. It polls the `render_jobs` table in Supaba
    - Background music comes from the curated library in `music/catalog.json` (Kevin MacLeod's FreePD tracks,
      CC0 public domain: commercial use, no credit needed). It loops, fades in and out, and dips under the voice.
 3. **Render** (`src/remotion/`): Remotion animates those screenshots into a 1080p video with smooth
-   scrolling, a moving cursor, click-zoom, page transitions, intro and outro. There are 4 styles
-   (`clean`, `aurora`, `midnight`, `duo`) and 3 aspect ratios (16:9, 9:16, 1:1).
+   scrolling, a moving cursor, click-zoom, page transitions, intro and outro. There are 4 flat
+   styles (`clean`, `aurora`, `midnight`, `duo`), 3 styles with real 3-D devices (`duo3d`, `laptop3d`, `phone3d`)
+   and 3 aspect ratios (16:9, 9:16, 1:1). The 3-D styles use three.js on the CPU (no GPU needed): about twice the
+   render time of the flat ones and up to about 2 GB of memory. The device models (`scene3d.ts`, `screens3d.ts`) are
+   copied in the web app's `src/lib/3d` for the screenshot mockups; edit both copies together.
 4. **Export**: MP4 (H.264), a 12 fps GIF and a JPG poster are made with ffmpeg, then uploaded to the
    public `renders` storage bucket.
 

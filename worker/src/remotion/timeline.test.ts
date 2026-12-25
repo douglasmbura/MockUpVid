@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSegments, duckAmount, totalFrames } from "./timeline";
+import { buildSegments, devicesFor, duckAmount, primaryPages, totalFrames } from "./timeline";
 import { FPS, type TourPage, type WalkthroughProps } from "./types";
 
 const page = (h: number, next = true): TourPage => ({
@@ -53,5 +53,22 @@ describe("music ducking", () => {
     expect(duckAmount(120, clips)).toBe(1);
     expect(duckAmount(160, clips)).toBeCloseTo(0.5);
     expect(duckAmount(200, clips)).toBe(0);
+  });
+});
+
+describe("devices per style", () => {
+  it.each([
+    ["aurora", "16:9", true, false],
+    ["aurora", "9:16", false, true],
+    ["duo", "9:16", true, true],
+    ["duo3d", "9:16", true, true],
+    ["laptop3d", "9:16", true, false],
+    ["phone3d", "16:9", false, true],
+  ] as const)("%s in %s", (style, aspect, desktop, mobile) => {
+    expect(devicesFor({ style, aspect })).toEqual({ desktop, mobile });
+  });
+
+  it("tours the phone's page in the phone style, even when desktop pages were read for the script", () => {
+    expect(primaryPages({ style: "phone3d", aspect: "16:9", desktop: ["d"], mobile: ["m"] })).toEqual(["m"]);
   });
 });

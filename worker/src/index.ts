@@ -7,6 +7,7 @@ import { describeError, normalizeSupabaseUrl } from "./config.js";
 import { gb, memoryLimitBytes, memoryReport } from "./memory.js";
 import { fetchTrack, syncMusic, syncVoiceSamples } from "./library.js";
 import { readPlan } from "./script.js";
+import { is3d } from "./remotion/timeline.js";
 import { ttsProvider } from "./voices.js";
 
 const configured = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
@@ -27,9 +28,12 @@ const BUCKET = process.env.RENDERS_BUCKET || "renders";
 const POLL_MS = Number(process.env.POLL_INTERVAL_MS) || 1500;
 // Voice-over videos run longer (script, recording, a longer render).
 const JOB_TIMEOUT_MS = Number(process.env.JOB_TIMEOUT_MS) || 5 * 60 * 1000;
+// 3-D devices take about twice as long to draw as the flat styles.
+const TIMEOUT_FACTOR_3D = 1.6;
 const VOICE_JOB_TIMEOUT_MS = Number(process.env.VOICE_JOB_TIMEOUT_MS) || 9 * 60 * 1000;
 /** One-minute videos have about twice the frames of the default length. */
-const timeoutFor = (job: JobInput) => (job.voice ? VOICE_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS) * (readPlan(job.script).lengthSec > 30 ? 1.7 : 1);
+const timeoutFor = (job: JobInput) =>
+  (job.voice ? VOICE_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS) * (readPlan(job.script).lengthSec > 30 ? 1.7 : 1) * (is3d(job.style) ? TIMEOUT_FACTOR_3D : 1);
 
 // Repeated identical errors are logged once a minute, not on every poll.
 const lastLogged = new Map<string, number>();

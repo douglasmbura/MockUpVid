@@ -1,9 +1,8 @@
 import "server-only";
+import { captureViewport, type DeviceType } from "@/lib/devices";
 
 // Firecrawl shut down its v1 API on December 10, 2026; v2 is the current API.
 const FIRECRAWL = "https://api.firecrawl.dev/v2";
-
-export type DeviceType = "mobile" | "tablet" | "laptop" | "desktop";
 
 export type CaptureResult = {
   screenshots: Partial<Record<DeviceType, string>>;
@@ -71,42 +70,56 @@ type ScrapeResponse = {
   error?: string;
 };
 
-async function scrape(url: string, mobile: boolean) {
+function screenshotFormat(device: DeviceType) {
+  return { type: "screenshot", fullPage: false, viewport: captureViewport(device) };
+}
+
+async function scrape(url: string, device: DeviceType) {
   return firecrawl<ScrapeResponse>("/scrape", {
     method: "POST",
-    body: JSON.stringify({ url, formats: [{ type: "screenshot", fullPage: false }], waitFor: 2500, mobile, maxAge: 0 }),
+    body: JSON.stringify({ url, formats: [screenshotFormat(device)], waitFor: 2500, mobile: device === "mobile", maxAge: 0 }),
   });
 }
 
 /**
- * Captures the site twice: once with a mobile viewport (used for phone and tablet frames)
- * and once with a desktop viewport (laptop and desktop frames). Previously the app made four
- * identical desktop captures, so phone frames showed a squeezed desktop layout.
+ * Captures the site once per layout: phone, tablet and desktop. Each capture uses a browser window with the
+ * width of a real device and the shape of that frame's screen, so nothing has to be stretched or cropped.
+ * Laptop and desktop frames share one capture because sites show the same layout on both.
  */
 export async function captureDevices(url: string): Promise<CaptureResult> {
-  const [mobile, desktop] = await Promise.all([scrape(url, true), scrape(url, false)]);
+  const layouts: Array<{ capture: DeviceType; frames: DeviceType[] }> = [
+    { capture: "mobile", frames: ["mobile"] },
+    { capture: "tablet", frames: ["tablet"] },
+    { capture: "laptop", frames: ["laptop", "desktop"] },
+  ];
+  const results = await Promise.all(layouts.map(({ capture }) => scrape(url, capture)));
 
   const screenshots: CaptureResult["screenshots"] = {};
   const errors: CaptureResult["errors"] = {};
+  layouts.forEach(({ frames }, i) => {
+    const res = results[i];
+    const shot = res.ok ? res.data.data?.screenshot : undefined;
+    for (const frame of frames) {
+      if (shot) screenshots[frame] = shot;
+      else errors[frame] = res.ok ? "No screenshot returned" : firecrawlProblem(res.status, res.data.error);
+    }
+  });
 
-  const mobileShot = mobile.ok ? mobile.data.data?.screenshot : undefined;
-  const desktopShot = desktop.ok ? desktop.data.data?.screenshot : undefined;
-
-  if (mobileShot) {
-    screenshots.mobile = mobileShot;
-    screenshots.tablet = mobileShot;
-  } else {
-    errors.mobile = errors.tablet = mobile.ok ? "No screenshot returned" : firecrawlProblem(mobile.status, mobile.data.error);
-  }
-  if (desktopShot) {
-    screenshots.laptop = desktopShot;
-    screenshots.desktop = desktopShot;
-  } else {
-    errors.laptop = errors.desktop = desktop.ok ? "No screenshot returned" : firecrawlProblem(desktop.status, desktop.data.error);
-  }
-
-  const metadata = meta(desktop.data.data?.metadata) ?? meta(mobile.data.data?.metadata) ?? null;
+  const [mobile, tablet, desktop] = results.map((r) => meta(r.data.data?.metadata));
+  const metadata = desktop ?? mobile ?? tablet ?? null;
   return { screenshots, metadata, errors: Object.keys(errors).length ? errors : undefined };
+}
+
+/** Captures specific pages as they look on one device. A page that fails has a null screenshot. */
+export async function capturePages(urls: string[], device: DeviceType): Promise<PageCapture[]> {
+  return Promise.all(
+    urls.map(async (url) => {
+      const res = await scrape(url, device).catch(() => null);
+      if (!res?.ok) console.error("page capture failed", device, url, res ? firecrawlProblem(res.status, res.data.error) : "network error");
+      const m = meta(res?.data.data?.metadata);
+      return { url, screenshot: (res?.ok && res.data.data?.screenshot) || null, title: m?.title, description: m?.description };
+    }),
+  );
 }
 
 type CrawlStart = { id?: string; error?: string };
@@ -115,11 +128,11 @@ type CrawlStatus = {
   data?: Array<{ screenshot?: string; metadata?: RawMetadata }>;
 };
 
-/** Crawls up to `maxPages` pages of the site and returns a screenshot of each. */
+/** Crawls up to `maxPages` pages of the site and returns a desktop screenshot of each. */
 export async function crawlPages(url: string, maxPages = 5, timeoutMs = 75_000): Promise<PageCapture[]> {
   const start = await firecrawl<CrawlStart>("/crawl", {
     method: "POST",
-    body: JSON.stringify({ url, limit: maxPages, scrapeOptions: { formats: [{ type: "screenshot", fullPage: false }], waitFor: 2000, maxAge: 0 } }),
+    body: JSON.stringify({ url, limit: maxPages, scrapeOptions: { formats: [screenshotFormat("laptop")], waitFor: 2000, maxAge: 0 } }),
   });
   if (!start.ok || !start.data.id) {
     throw new Error(firecrawlProblem(start.status, start.data.error || "Could not start navigation"));

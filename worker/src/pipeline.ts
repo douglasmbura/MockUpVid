@@ -8,7 +8,7 @@ import { buildSchedule, narrationFrames } from "./schedule.js";
 import { fallbackScenes, pagesForLength, readPlan, splitSentences, type Scene } from "./script.js";
 import { speak, type SpokenLine } from "./tts.js";
 import { engineFor, findVoice, type Voice } from "./voices.js";
-import { primaryPages } from "./remotion/timeline.js";
+import { devicesFor, is3d, primaryPages } from "./remotion/timeline.js";
 import { FPS, type Aspect, type TourPage, type VideoStyle, type WalkthroughProps } from "./remotion/types.js";
 
 export type JobInput = {
@@ -35,12 +35,21 @@ export type MusicFetcher = (id: string, dir: string) => Promise<{ file: string; 
 
 export type JobResult = { title: string; outputs: { mp4: string; gif: string; poster: string; pages: string[] } };
 
-async function toTourPages(pages: CapturedPage[], base: string): Promise<TourPage[]> {
+// 3-D screens are drawn at most this wide, so smaller screenshots look the same and save a lot of memory.
+const WIDTH_3D = { desktop: 1600, mobile: 900 };
+
+/** `maxWidth` makes smaller copies for the video; the originals stay as they are for the PNG export. */
+async function toTourPages(pages: CapturedPage[], base: string, maxWidth?: number): Promise<TourPage[]> {
   return Promise.all(
     pages.map(async (p) => {
-      const meta = await sharp(p.file).metadata();
+      let file = p.file;
+      if (maxWidth) {
+        file = p.file.replace(/\.png$/, "-3d.jpg");
+        await sharp(p.file).resize({ width: maxWidth, withoutEnlargement: true }).flatten({ background: "#fff" }).jpeg({ quality: 93, chromaSubsampling: "4:4:4" }).toFile(file);
+      }
+      const meta = await sharp(file).metadata();
       return {
-        src: `${base}/${p.file.split("/").pop()}`,
+        src: `${base}/${file.split("/").pop()}`,
         url: p.url,
         title: p.title,
         viewportWidth: p.viewportWidth,
@@ -84,8 +93,7 @@ export async function runJob(job: JobInput, upload: Uploader, progress: Progress
   try {
     const plan = readPlan(job.script);
     const voice = findVoice(job.voice);
-    const needDesktop = job.style === "duo" || job.aspect !== "9:16";
-    const needMobile = job.style === "duo" || job.aspect === "9:16";
+    const { desktop: needDesktop, mobile: needMobile } = devicesFor(job);
     const tour = { url: job.url, outDir: dir, maxPages: pagesForLength(plan.lengthSec), tourUrls: plan.pages };
     const onProgress = (f: number, s: string) => progress(2 + f * 32, s, "capturing");
 
@@ -104,8 +112,8 @@ export async function runJob(job: JobInput, upload: Uploader, progress: Progress
       style: job.style,
       aspect: job.aspect,
       watermark: job.watermark,
-      desktop: await toTourPages(desktop, base),
-      mobile: await toTourPages(mobile, base),
+      desktop: await toTourPages(desktop, base, is3d(job.style) ? WIDTH_3D.desktop : undefined),
+      mobile: await toTourPages(mobile, base, is3d(job.style) ? WIDTH_3D.mobile : undefined),
     };
 
     let scenes: Scene[] = [];
