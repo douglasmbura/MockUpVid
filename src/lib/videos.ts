@@ -1,7 +1,10 @@
 export type VideoStyle = "clean" | "aurora" | "midnight" | "duo";
 export type VideoAspect = "16:9" | "9:16" | "1:1";
 
-export const VIDEO_STYLES: Array<{ id: VideoStyle; name: string; description: string; preview: string }> = [
+/** `preview` is a CSS background; `image` (a path under /public) is shown instead when set. */
+export type VideoStyleOption = { id: VideoStyle; name: string; description: string; preview: string; image?: string; group?: "3d" | "flat" };
+
+export const VIDEO_STYLES: VideoStyleOption[] = [
   { id: "aurora", name: "Aurora", description: "Glowing gradient, gentle 3D tilt", preview: "linear-gradient(135deg,#2dd4bf,#7c3aed 60%,#0ea5e9)" },
   { id: "duo", name: "Duo", description: "Desktop and phone side by side", preview: "linear-gradient(135deg,#0d1020,#7c3aed)" },
   { id: "midnight", name: "Midnight", description: "Dark grid with a teal glow", preview: "radial-gradient(circle at 50% 60%,#14524b,#070b14 70%)" },

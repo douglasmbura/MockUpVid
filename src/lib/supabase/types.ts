@@ -91,6 +91,7 @@ export type Database = {
           voice?: string | null;
           music?: string | null;
           captions?: boolean;
+          script?: Json | null;
           user_id?: string | null;
           visitor_hash?: string | null;
           status?: string;

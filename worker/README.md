@@ -6,12 +6,13 @@ Turns a URL into a walkthrough video. It polls the `render_jobs` table in Supaba
    iPhone 390×844 @3x), dismisses cookie banners, scrolls to load lazy content, takes full-page
    screenshots and follows up to 2 header links, recording where each link sits.
 2. **Voice-over and music** (optional, per job):
-   - `src/script.ts` writes a short promotional script from what each page says (headings, text, buttons),
-     with Claude when `ANTHROPIC_API_KEY` is set, otherwise from the page's own headings.
-   - `src/tts.ts` narrates it sentence by sentence. Built in: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
-     (Apache-2.0, runs on the CPU inside this container, no account needed). With `ELEVENLABS_API_KEY` set,
-     ElevenLabs voices are used instead (falls back to Kokoro if a call fails). Voices are in `src/voices.ts`.
-   - The tour slows down so each page stays on screen while it is described; captions are optional.
+   - The app writes the script and the user approves it before the job is queued (`render_jobs.script`, a
+     `VideoPlan`: length, scenes, pages; see `src/script.ts`).
+   - `src/tts.ts` narrates it sentence by sentence with one of the 24 voices in `src/voices.ts`. Built in:
+     [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0, runs on the CPU inside this container, no
+     account needed). With `GOOGLE_TTS_API_KEY` or `ELEVENLABS_API_KEY` set, the matching studio voice is used
+     instead (falls back to Kokoro if a call fails).
+   - `src/schedule.ts` fits the voice-over and the page tour to exactly 15, 30 or 60 seconds. Captions are optional.
    - Background music comes from the curated library in `music/catalog.json` (Kevin MacLeod's FreePD tracks,
      CC0 public domain: commercial use, no credit needed). It loops, fades in and out, and dips under the voice.
 3. **Render** (`src/remotion/`): Remotion animates those screenshots into a 1080p video with smooth
@@ -29,11 +30,11 @@ Requests to private networks are blocked (SSRF protection), and `URL_BLOCKLIST` 
    - `SUPABASE_URL`: the API URL `https://<project-ref>.supabase.co` (Supabase → Project Settings → API), not the dashboard link
    - `SUPABASE_URL`: your Supabase project URL
    - `SUPABASE_SERVICE_ROLE_KEY`: the secret / service_role key
-   - `ANTHROPIC_API_KEY` (recommended): Claude writes the voice-over scripts. Without it the script is
-     assembled from the page's headings, which works but sounds plainer.
-   - optional `ELEVENLABS_API_KEY`: premium ElevenLabs voices instead of the built-in ones (paid per character).
+   - optional `GOOGLE_TTS_API_KEY`: Google Cloud Text-to-Speech, Chirp 3 HD voices (first 1 million characters a
+     month free, then $30 per million). Enable the Cloud Text-to-Speech API and restrict the key to it.
+   - optional `ELEVENLABS_API_KEY`: ElevenLabs voices (paid per character); wins over Google when both are set.
    - optional `RENDER_CONCURRENCY` (frames rendered in parallel, defaults to half the CPUs), `URL_BLOCKLIST`,
-     `SCRIPT_MODEL` (default `claude-opus-5-5`), `VOICE_SPEED` (default 1.0), `LIBRARY_SYNC=false` to skip the
+     `VOICE_SPEED` (default 1.0), `LIBRARY_SYNC=false` to skip the
      music/voice-sample import at start, `MUSIC_SOURCE_BASE` to import the catalog from another mirror
 4. Pick at least **4 vCPU / 4 GB** (8 vCPU renders about twice as fast). One worker handles one job at a time;
    add replicas for more throughput.

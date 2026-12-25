@@ -40,13 +40,13 @@ export const UrlInput = ({ onSubmit, isLoading, initialUrl = "" }: UrlInputProps
     >
       <form onSubmit={handleSubmit} className="relative">
         <div className="glass rounded-2xl p-2 glow">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <div className="flex items-center gap-2 pl-4">
               <Globe className="w-5 h-5 text-primary" />
             </div>
             
             <Select value={protocol} onValueChange={setProtocol}>
-              <SelectTrigger className="w-[110px] border-0 bg-transparent focus:ring-0 text-muted-foreground">
+              <SelectTrigger aria-label="http or https" className="hidden sm:flex w-[110px] border-0 bg-transparent focus:ring-0 text-muted-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -59,23 +59,27 @@ export const UrlInput = ({ onSubmit, isLoading, initialUrl = "" }: UrlInputProps
               type="text"
               placeholder="www.example.com"
               value={url}
-              onChange={(e) => setUrl(e.target.value.replace(/^https?:\/\//i, ""))}
+              onChange={(e) => {
+                const pasted = e.target.value.match(/^https?:\/\//i)?.[0].toLowerCase();
+                if (pasted) setProtocol(pasted);
+                setUrl(e.target.value.replace(/^https?:\/\//i, ""));
+              }}
               aria-label="Website URL"
               inputMode="url"
-              className="flex-1 border-0 bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:ring-0 text-lg"
+              className="flex-1 min-w-0 border-0 bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:ring-0 text-lg"
             />
             
             <Button
               type="submit"
               disabled={!url.trim() || isLoading}
               size="lg"
-              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 rounded-xl transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-primary/25"
+              className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 rounded-xl transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-primary/25"
             >
               {isLoading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-5 h-5 animate-spin" aria-label="Analyzing" />
               ) : (
                 <>
-                  Generate
+                  Analyze my website
                   <ArrowRight className="w-4 h-4 ml-2" />
                 </>
               )}
@@ -85,7 +89,7 @@ export const UrlInput = ({ onSubmit, isLoading, initialUrl = "" }: UrlInputProps
       </form>
       
       <p className="text-center text-sm text-muted-foreground mt-4">
-        {AUTH_ENABLED ? "Free plan: 3 captures a month. No credit card needed." : "Free to use. No sign-up needed."}
+        {AUTH_ENABLED ? "Free plan: 3 captures a month. No credit card needed." : "We'll read your site first. Then you choose screenshots or a video. Free, no sign-up."}
       </p>
     </motion.div>
   );

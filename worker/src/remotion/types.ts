@@ -24,8 +24,11 @@ export type VideoAudio = {
   captions: boolean;
 };
 
-/** Frame counts that override the defaults so the video makes room for the voice-over. */
-export type Timing = { intro: number; outro: number; pageMin: number[] };
+/**
+ * Frame counts that override the defaults. `pageMin` is the least time each page stays on screen;
+ * `pageExact`, when given, is exactly how long, so the video lands on the length the user picked.
+ */
+export type Timing = { intro: number; outro: number; pageMin: number[]; pageExact?: number[] };
 
 export type WalkthroughProps = {
   siteTitle: string;

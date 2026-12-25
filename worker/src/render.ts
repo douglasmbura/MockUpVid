@@ -56,6 +56,8 @@ export function serveDir(dir: string): Promise<{ server: Server; base: string }>
 const browserExecutable = () => process.env.REMOTION_BROWSER_PATH || undefined;
 const concurrency = () => Number(process.env.RENDER_CONCURRENCY) || null;
 
+const GIF_SECONDS = 15;
+
 export type RenderOutputs = { mp4: string; gif: string; poster: string };
 
 export async function renderAll(
@@ -90,9 +92,10 @@ export async function renderAll(
   await ffmpeg(["-y", "-ss", String(posterAt), "-i", mp4, "-frames:v", "1", "-q:v", "2", poster]);
 
   const gif = join(outDir, "video.gif");
+  // Long GIFs run to tens of megabytes: keep it to a short preview.
   const gifWidth = composition.width >= composition.height ? 720 : 480;
   await ffmpeg([
-    "-y", "-i", mp4,
+    "-y", "-t", String(GIF_SECONDS), "-i", mp4,
     "-r", "12", "-vf", `scale=${gifWidth}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`,
     "-loop", "0", gif,
   ]);

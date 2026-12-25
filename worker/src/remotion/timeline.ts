@@ -8,6 +8,10 @@ const SCROLL_UP = 16;
 const CURSOR = 22;
 const CLICK = 10;
 const END_HOLD = 12;
+/** Fastest comfortable scroll when the page's time on screen is fixed, in CSS px per second. */
+const MAX_SCROLL_SPEED = 900;
+/** Shortest a page can stay on screen: arrive, scroll a little, and click through to the next one. */
+export const MIN_PAGE = ENTER + HOLD + SCROLL_UP + CURSOR + CLICK + 30;
 
 export type Segment = {
   page: TourPage;
@@ -44,14 +48,24 @@ export function buildSegments(pages: TourPage[], timing?: Timing): Segment[] {
   const segments: Segment[] = [];
   let t = introFrames(timing);
   pages.forEach((page, index) => {
-    const scrollMax = Math.max(0, page.pageHeight - page.viewportHeight);
+    let scrollMax = Math.max(0, page.pageHeight - page.viewportHeight);
     const scrollStart = ENTER + HOLD;
     let scrollEnd = scrollStart + (scrollMax > 0 ? scrollFrames(scrollMax, pages.length) : 0);
-    const hasNext = !!page.next && index < pages.length - 1;
+    const isLast = index === pages.length - 1;
+    // Without a link to click, the page scrolls back up and the next one simply slides in.
+    const hasNext = !!page.next && !isLast;
+    const after = (isLast ? 0 : SCROLL_UP) + (hasNext ? CURSOR + CLICK : END_HOLD);
     // Narration may run while the cursor travels, but must end before the click (or the outro).
-    const available = hasNext ? scrollEnd + SCROLL_UP + CURSOR : scrollEnd + END_HOLD;
-    scrollEnd += Math.max(0, Math.round(timing?.pageMin[index] ?? 0) - available);
-    const scrollUpEnd = hasNext ? scrollEnd + SCROLL_UP : scrollEnd;
+    const available = hasNext ? scrollEnd + SCROLL_UP + CURSOR : scrollEnd + (isLast ? 0 : SCROLL_UP) + END_HOLD;
+    const exact = timing?.pageExact?.[index];
+    if (exact) {
+      scrollEnd = Math.max(scrollStart, Math.round(exact) - after);
+      // Short on time: show the top part of the page at a readable pace, not all of it in a blur.
+      scrollMax = Math.min(scrollMax, ((scrollEnd - scrollStart) / FPS) * MAX_SCROLL_SPEED);
+    } else {
+      scrollEnd += Math.max(0, Math.round(timing?.pageMin[index] ?? 0) - available);
+    }
+    const scrollUpEnd = isLast ? scrollEnd : scrollEnd + SCROLL_UP;
     const cursorEnd = hasNext ? scrollUpEnd + CURSOR : scrollUpEnd;
     const clickEnd = hasNext ? cursorEnd + CLICK : cursorEnd + END_HOLD;
     segments.push({ page, index, start: t, scrollStart, scrollEnd, scrollUpEnd, cursorEnd, clickEnd, duration: clickEnd, scrollMax });

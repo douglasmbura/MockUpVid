@@ -7,6 +7,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { isVideoAspect, isVideoStyle } from "@/lib/videos";
 import { isVoiceId } from "@/lib/voices";
 import { isMusicId } from "@/lib/music";
+import { DEFAULT_LENGTH, cleanScenes, fitsLength, isVideoLength, samePublicSite, tourPages, type VideoPlan } from "@/lib/plan";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,14 @@ export async function POST(request: Request) {
   const music = body?.music == null || body.music === "" ? null : isMusicId(body.music) ? body.music : undefined;
   if (music === undefined) return jsonError(400, "Pick a track from the music library.");
   const captions = !!voice && body?.captions !== false;
+
+  const lengthSec = isVideoLength(body?.lengthSec) ? body.lengthSec : DEFAULT_LENGTH;
+  const scenes = voice ? cleanScenes(body?.scenes, url) : [];
+  if (voice && !scenes.length) return jsonError(400, "The voice-over needs a script. Write one, or turn the voice-over off.");
+  if (!fitsLength(scenes, lengthSec)) return jsonError(400, `The script is too long for a ${lengthSec}-second video. Shorten it or pick a longer video.`);
+  const keyPages = (Array.isArray(body?.pages) ? body.pages.slice(0, 5) : []).flatMap((p: unknown) => samePublicSite(p, url) ?? []);
+  const name = typeof body?.name === "string" ? body.name.replace(/\s+/g, " ").trim().slice(0, 60) : "";
+  const script: VideoPlan = { ...(name ? { name } : {}), lengthSec, scenes, pages: tourPages(scenes, keyPages, lengthSec) };
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   if (!(await verifyTurnstile(body?.turnstileToken, ip))) {
@@ -59,7 +68,7 @@ export async function POST(request: Request) {
   const watermark = credit.plan === "guest" || credit.plan === "free";
   const { data, error } = await admin
     .from("render_jobs")
-    .insert({ url, style, aspect, watermark, voice, music, captions, user_id: credit.userId, visitor_hash: credit.visitor })
+    .insert({ url, style, aspect, watermark, voice, music, captions, script, user_id: credit.userId, visitor_hash: credit.visitor })
     .select("id")
     .single();
   if (error || !data) {
