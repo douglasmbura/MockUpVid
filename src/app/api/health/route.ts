@@ -16,6 +16,8 @@ export async function GET() {
     supabaseUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
     supabaseServiceKey: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
     firecrawl: !!process.env.FIRECRAWL_API_KEY,
+    /** Without this, briefs and scripts come from Firecrawl's extraction and simple templates. */
+    claudeScripts: !!process.env.ANTHROPIC_API_KEY,
     turnstile: !!process.env.TURNSTILE_SECRET_KEY,
   };
 

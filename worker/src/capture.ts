@@ -34,6 +34,8 @@ export type CaptureOptions = {
   outDir: string;
   device: DeviceKind;
   maxPages?: number;
+  /** Pages to tour after the first, in order. Without them the tour follows the site's own menu. */
+  tourUrls?: string[];
   onProgress?: (fraction: number, stage: string) => void;
 };
 
@@ -262,7 +264,7 @@ export async function captureTour(opts: CaptureOptions): Promise<CapturedPage[]>
 }
 
 async function captureOnce(opts: CaptureOptions): Promise<CapturedPage[]> {
-  const { url, outDir, device, maxPages = 3, onProgress } = opts;
+  const { url, outDir, device, maxPages = 3, tourUrls = [], onProgress } = opts;
   const start = new URL(url);
   if (isBlockedDomain(start.hostname) || !(await isPublicHost(start.hostname))) {
     throw new Error("This website can't be captured.");
@@ -311,6 +313,10 @@ async function captureOnce(opts: CaptureOptions): Promise<CapturedPage[]> {
       return `${x.origin}${x.pathname.replace(/\/$/, "")}`;
     };
     const visited = new Set([normalize(start.href)]);
+    const planned = tourUrls.filter((u) => {
+      const host = (h: string) => h.replace(/^www\./, "");
+      return URL.canParse(u) && /^https?:$/.test(new URL(u).protocol) && host(new URL(u).hostname) === host(start.hostname);
+    });
 
     for (let i = 0; i < maxPages; i++) {
       onProgress?.(i / maxPages, i === 0 ? "Opening the website" : `Visiting page ${i + 1}`);
@@ -347,13 +353,17 @@ async function captureOnce(opts: CaptureOptions): Promise<CapturedPage[]> {
       pages.push(captured);
 
       if (i === maxPages - 1) break;
-      // Mobile nav is usually behind a menu button; mobile tours stay on one long page.
-      if (device === "mobile") break;
-      const next = (await pickNavTargets(page, 12)).find((t) => !visited.has(normalize(t.href)));
-      if (!next) break;
-      visited.add(normalize(next.href));
-      captured.next = { x: next.x, y: next.y, width: next.width, height: next.height, label: next.label };
-      targetUrl = next.href;
+      visited.add(normalize(page.url()));
+      const wanted = planned.find((u) => !visited.has(normalize(u)));
+      // Mobile menus are usually behind a button, so phone tours only visit the planned pages.
+      if (device === "mobile" && !wanted) break;
+      const links = device === "mobile" ? [] : await pickNavTargets(page, 40);
+      const next = links.find((t) => (wanted ? normalize(t.href) === normalize(wanted) : !visited.has(normalize(t.href))));
+      if (!next && !wanted) break;
+      targetUrl = next?.href ?? wanted!;
+      visited.add(normalize(targetUrl));
+      // A planned page that isn't in the menu simply slides in, without a click.
+      if (next) captured.next = { x: next.x, y: next.y, width: next.width, height: next.height, label: next.label };
     }
     return pages;
   } finally {

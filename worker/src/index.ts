@@ -6,6 +6,7 @@ import { getBundle } from "./render.js";
 import { describeError, normalizeSupabaseUrl } from "./config.js";
 import { gb, memoryLimitBytes, memoryReport } from "./memory.js";
 import { fetchTrack, syncMusic, syncVoiceSamples } from "./library.js";
+import { readPlan } from "./script.js";
 import { is3d } from "./remotion/timeline.js";
 import { ttsProvider } from "./voices.js";
 
@@ -30,6 +31,9 @@ const JOB_TIMEOUT_MS = Number(process.env.JOB_TIMEOUT_MS) || 5 * 60 * 1000;
 // 3-D devices take about twice as long to draw as the flat styles.
 const TIMEOUT_FACTOR_3D = 1.6;
 const VOICE_JOB_TIMEOUT_MS = Number(process.env.VOICE_JOB_TIMEOUT_MS) || 9 * 60 * 1000;
+/** One-minute videos have about twice the frames of the default length. */
+const timeoutFor = (job: JobInput) =>
+  (job.voice ? VOICE_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS) * (readPlan(job.script).lengthSec > 30 ? 1.7 : 1) * (is3d(job.style) ? TIMEOUT_FACTOR_3D : 1);
 
 // Repeated identical errors are logged once a minute, not on every poll.
 const lastLogged = new Map<string, number>();
@@ -98,13 +102,11 @@ async function processNext(): Promise<boolean> {
   try {
     const result = await Promise.race([
       runJob(job, upload, progress.report, (id, dir) => fetchTrack(supabase, id, dir)),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Rendering took too long.")), (job.voice ? VOICE_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS) * (is3d(job.style) ? TIMEOUT_FACTOR_3D : 1))),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Rendering took too long.")), timeoutFor(job))),
     ]);
     await progress.flush();
     const done = { status: "done", progress: 100, stage: "Done", title: result.title, outputs: result.outputs, finished_at: new Date().toISOString() };
-    const saved = await supabase.from("render_jobs").update({ ...done, script: result.script }).eq("id", job.id);
-    // Before the voice-over migration there is no script column: save the rest.
-    if (saved.error) await supabase.from("render_jobs").update(done).eq("id", job.id);
+    await supabase.from("render_jobs").update(done).eq("id", job.id);
     status.jobsDone += 1;
     console.log(`[${job.id}] done in ${((Date.now() - started) / 1000).toFixed(1)}s (${memoryReport()})`);
   } catch (err) {
@@ -143,13 +145,9 @@ async function main() {
     throw err;
   }
   console.log(`Ready. Waiting for jobs. (${memoryReport()})`);
-  console.log(
-    `Voice-over: ${ttsProvider() === "elevenlabs" ? "ElevenLabs" : "built-in Kokoro voices"}; script writer: ${
-      process.env.ANTHROPIC_API_KEY?.trim() ? "Claude" : "page headings (set ANTHROPIC_API_KEY for written scripts)"
-    }.`,
-  );
+  console.log(`Voice-over: ${{ elevenlabs: "ElevenLabs", google: "Google Cloud Chirp 3 HD", kokoro: "built-in Kokoro voices" }[ttsProvider()]}.`);
   if (process.env.LIBRARY_SYNC !== "false") {
-    // Voice samples first (about 30 s, only when missing): the voice engine shouldn't share memory with a render.
+    // Voice samples first (a minute or two, only when missing): the voice engine shouldn't share memory with a render.
     await syncVoiceSamples(supabase).catch((e) => console.error("voice samples:", e));
     // The music import is light (ffmpeg) and runs in the background while jobs are processed.
     void syncMusic(supabase).catch((e) => console.error("music library:", e));

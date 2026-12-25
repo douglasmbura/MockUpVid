@@ -83,9 +83,57 @@ export async function consumeGuestCapture(visitor: string, url: string): Promise
   };
 }
 
-/** True if this visitor captured this URL in the last 15 minutes (navigation rides on that capture). */
-export async function guestRecentlyCaptured(visitor: string, url: string): Promise<boolean> {
-  const cutoff = Date.now() - 15 * 60 * 1000;
+/**
+ * Turns a visitor's unused analysis of a site (recorded as `from`) into the credit for `to`, so the
+ * first screenshots or video after an analysis don't count twice. Null when there isn't one.
+ */
+export async function claimGuestUsage(visitor: string, from: string, to: string, minutes: number): Promise<GuestCredit | null> {
+  const cutoff = Date.now() - minutes * 60_000;
+  const seen = memory.recent.get(`${visitor}|${from}`);
+  if (seen && seen >= cutoff) {
+    memory.recent.delete(`${visitor}|${from}`);
+    memory.recent.set(`${visitor}|${to}`, Date.now());
+    return {
+      allowed: true,
+      eventId: null,
+      refund: async () => {
+        memory.recent.delete(`${visitor}|${to}`);
+        memory.recent.set(`${visitor}|${from}`, seen);
+      },
+    };
+  }
+
+  const admin = adminOrNull();
+  if (!admin) return null;
+  const { data: row } = await admin
+    .from("guest_usage")
+    .select("id, created_at")
+    .eq("visitor_hash", visitor)
+    .eq("url", from)
+    .gte("created_at", new Date(cutoff).toISOString())
+    .limit(1)
+    .maybeSingle();
+  if (!row) return null;
+  // Matching on the old value again means two requests can't claim the same analysis.
+  const { data: claimed } = await admin
+    .from("guest_usage")
+    .update({ url: to, created_at: new Date().toISOString() })
+    .eq("id", row.id)
+    .eq("url", from)
+    .select("id");
+  if (!claimed?.length) return null;
+  return {
+    allowed: true,
+    eventId: row.id,
+    refund: async () => {
+      await admin.from("guest_usage").update({ url: from, created_at: row.created_at }).eq("id", row.id);
+    },
+  };
+}
+
+/** True if this visitor captured this URL in the last `minutes` (navigation rides on that capture). */
+export async function guestRecentlyCaptured(visitor: string, url: string, minutes = 15): Promise<boolean> {
+  const cutoff = Date.now() - minutes * 60_000;
   const seen = memory.recent.get(`${visitor}|${url}`);
   if (seen && seen >= cutoff) return true;
 

@@ -23,7 +23,7 @@ function apiKey(): string {
   return key;
 }
 
-async function firecrawl<T>(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; data: T }> {
+export async function firecrawl<T>(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; data: T }> {
   const res = await fetch(`${FIRECRAWL}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${apiKey()}`, "Content-Type": "application/json", ...(init.headers ?? {}) },

@@ -61,7 +61,7 @@ export function VideoResult({ job }: { job: VideoJob }) {
         {job.outputs.gif && (
           <Button asChild variant="outline">
             <a href={job.outputs.gif} download>
-              <Film className="w-4 h-4 mr-2" aria-hidden /> GIF
+              <Film className="w-4 h-4 mr-2" aria-hidden /> GIF preview
             </a>
           </Button>
         )}

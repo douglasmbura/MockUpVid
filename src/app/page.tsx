@@ -9,8 +9,8 @@ import { AUTH_ENABLED } from "@/lib/features";
 const features = [
   {
     icon: Clapperboard,
-    title: "Walkthrough videos",
-    description: "Smooth scrolling, a natural cursor, click-to-zoom and page transitions, rendered to 1080p MP4 and GIF.",
+    title: "Promo videos",
+    description: "A voice-over that explains your business while your real website plays on screen, with music and captions.",
   },
   {
     icon: Globe,
@@ -42,7 +42,11 @@ const faqs = [
   },
   {
     q: "How do I turn my website into a video?",
-    a: "Paste your URL, pick a style (Aurora, Duo, Midnight or Clean) and an aspect ratio (16:9, 9:16 or 1:1), and click Create video. MockupVid visits your site in a real browser, scrolls and clicks through your main pages, and renders a 15–30 second 1080p MP4, a GIF and a poster image.",
+    a: "Paste your URL and click Analyze my website. MockupVid reads your key pages and shows you a short summary of the business to check. Then choose Promo video and pick a style, length, voice and music. You can edit the script before the 1080p MP4 is made.",
+  },
+  {
+    q: "How long should a promo video be?",
+    a: "30 seconds suits most businesses: it's long enough to say what you do and why it matters, and short enough to watch to the end. Use 15 seconds for social ads and 60 seconds for a homepage explainer.",
   },
   {
     q: "Which devices are supported?",
@@ -86,16 +90,16 @@ export default function HomePage() {
       <section className="text-center mb-12 animate-fade-in">
         <div className="inline-flex items-center gap-2 glass px-4 py-2 rounded-full mb-6">
           <Sparkles className="w-4 h-4 text-primary" aria-hidden />
-          <span className="text-sm text-muted-foreground">Website to video, in about a minute</span>
+          <span className="text-sm text-muted-foreground">Website to promo video, in a few minutes</span>
         </div>
         <h1 className="text-4xl md:text-6xl font-bold mb-4 tracking-tight">
           Turn Your Website Into
           <br />
-          <span className="gradient-text">Stunning Walkthrough Videos</span>
+          <span className="gradient-text">Stunning Promo Videos</span>
         </h1>
         <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8">
-          Paste a URL. MockupVid tours your site like a real visitor, scrolling, clicking and zooming, and renders a
-          1080p video in your choice of style, plus PNG mockups for every device.
+          Paste a URL. MockupVid reads your site, learns what your business is about, and makes a narrated 1080p video
+          that sells it, or PNG mockups for every device.
         </p>
       </section>
 
@@ -106,7 +110,7 @@ export default function HomePage() {
       <section className="mt-20" aria-labelledby="how-it-works">
         <div className="text-center mb-12">
           <h2 id="how-it-works" className="text-2xl font-semibold mb-2">How it works</h2>
-          <p className="text-muted-foreground">From URL to launch-ready video in one step</p>
+          <p className="text-muted-foreground">Analyze your site, choose video or screenshots, and download</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {features.map((feature) => (

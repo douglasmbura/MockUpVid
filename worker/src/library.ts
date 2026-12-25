@@ -102,7 +102,7 @@ export async function syncMusic(supabase: SupabaseClient, log = console.log): Pr
   log(`Music library: imported ${ok} of ${missing.length} track(s).`);
 }
 
-const SAMPLE_VERSION = 1;
+const SAMPLE_VERSION = 2;
 
 /** Makes a short MP3 sample of every voice for the voice picker, again whenever the voice engine changes. */
 export async function syncVoiceSamples(supabase: SupabaseClient, log = console.log): Promise<void> {
@@ -117,7 +117,7 @@ export async function syncVoiceSamples(supabase: SupabaseClient, log = console.l
   const dir = await mkdtemp(join(tmpdir(), "mv-voices-"));
   try {
     for (const v of VOICES) {
-      const [line] = await speak([`Hi, I'm ${v.name}. I'll walk your visitors through your website, and tell them why it's worth their time.`], v, dir, v.id);
+      const [line] = await speak([`Hi, I'm ${v.name}. Let me tell your customers what makes your business worth their time.`], v, dir, v.id);
       const mp3 = join(dir, `${v.id}.mp3`);
       await ffmpeg(["-y", "-i", line.file, "-c:a", "libmp3lame", "-b:a", "96k", mp3]);
       const up = await supabase.storage

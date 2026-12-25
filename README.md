@@ -18,7 +18,8 @@ npm test && npm run typecheck && npm run lint
 | Piece | Where |
 | --- | --- |
 | Marketing pages (server-rendered for SEO) | `src/app/page.tsx`, `src/app/pricing` |
-| Capture tool (client) | `src/components/MockupTool.tsx` |
+| Website analysis (brief) and script writer | `src/app/api/analyze`, `src/app/api/script`, `src/lib/analyze.ts`, `src/lib/scriptwriter.ts` |
+| Main tool: analyze, then screenshots or video (client) | `src/components/MockupTool.tsx` |
 | Capture API (auth + monthly credits) | `src/app/api/capture`, `src/app/api/navigate`, `src/lib/firecrawl.ts` |
 | Device screen sizes and capture viewports | `src/lib/devices.ts` |
 | Sign-in (email magic link, Google) | `src/app/login`, `src/app/auth/*`, `src/proxy.ts` |
@@ -28,7 +29,7 @@ npm test && npm run typecheck && npm run lint
 | Billing portal | `src/app/api/billing/portal` |
 | Database schema | `supabase/migrations/` |
 | Promo videos: render worker (capture, script, voice-over, music, Remotion) | `worker/` (see `worker/README.md`) |
-| Voice and music pickers | `src/components/AudioOptions.tsx`, `src/lib/voices.ts`, `src/app/api/music` |
+| Video steps: style, length, script, voice, music, review | `src/components/VideoMaker.tsx`, `src/components/video/`, `src/lib/plan.ts`, `src/lib/voices.ts` |
 
 ## Sign-in switch (guest mode)
 
@@ -52,8 +53,9 @@ To require sign-in and turn plans and payments on, set `NEXT_PUBLIC_AUTH_ENABLED
    create a client-side token and an API key; add a notification destination
    `https://<domain>/api/paddle/webhook` for `subscription.*` and `transaction.completed`, and copy its secret key
    into `PADDLE_WEBHOOK_SECRET`. Do this in sandbox first, then repeat in live and set `NEXT_PUBLIC_PADDLE_ENV=production`.
-5. **Voice-over and music:** run `20261213120000_voiceover_music.sql`. On Railway, set `ANTHROPIC_API_KEY` on the
-   worker so Claude writes the scripts (optional `ELEVENLABS_API_KEY` for premium voices). The worker fills the music
-   library on its first start; `/api/health` shows the track count.
+5. **Voice-over and music:** run `20261213120000_voiceover_music.sql`. In **Vercel**, set `ANTHROPIC_API_KEY` so Claude
+   writes the business summary and the scripts (without it they come from Firecrawl's extraction and simple templates).
+   On Railway, voices are free by default; for studio voices set `GOOGLE_TTS_API_KEY` (or `ELEVENLABS_API_KEY`). The worker
+   fills the music library and voice samples on its first start; `/api/health` shows the track count.
 6. **Firecrawl:** set `FIRECRAWL_API_KEY` in Vercel. The old public Supabase edge functions in `supabase/functions`
    are no longer used by the app and should be deleted or locked down so nobody can spend Firecrawl credits through them.

@@ -67,7 +67,7 @@ export default async function SharedVideoPage({ params }: { params: Promise<{ id
       <SharedVideo initial={job} />
       <div className="glass rounded-2xl p-6 mt-12 text-center">
         <h2 className="text-xl font-semibold mb-2">Make a video like this for your website</h2>
-        <p className="text-muted-foreground mb-4">Paste a URL and get a 1080p walkthrough video in about a minute. Free.</p>
+        <p className="text-muted-foreground mb-4">Paste a URL and get a narrated 1080p promo video in a few minutes. Free.</p>
         <Button asChild size="lg">
           <Link href="/">Create your video</Link>
         </Button>
