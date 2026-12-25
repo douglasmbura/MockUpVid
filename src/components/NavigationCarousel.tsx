@@ -8,6 +8,7 @@ import { DeviceFrame } from "./DeviceFrame";
 import { DeviceColorTheme } from "./DeviceColorPicker";
 import { ImagePreviewModal } from "./ImagePreviewModal";
 import { useToast } from "@/hooks/use-toast";
+import { elementToPng } from "@/lib/export-png";
 
 interface NavigationCarouselProps {
   pages: Array<{
@@ -45,15 +46,7 @@ export const NavigationCarousel = ({
     
     setIsCapturing(true);
     try {
-      const canvas = await (await import("html2canvas")).default(frameRef.current, {
-        backgroundColor: null,
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        allowTaint: true,
-      });
-      
-      const dataUrl = canvas.toDataURL("image/png");
+      const dataUrl = await elementToPng(frameRef.current);
       setCapturedSnapshots((prev) => ({ ...prev, [currentIndex]: dataUrl }));
       
       toast({
@@ -101,14 +94,7 @@ export const NavigationCarousel = ({
       await new Promise((resolve) => setTimeout(resolve, 800));
 
       try {
-        const canvas = await (await import("html2canvas")).default(frameRef.current, {
-          backgroundColor: null,
-          scale: 2,
-          useCORS: true,
-          logging: false,
-          allowTaint: true,
-        });
-        snapshots[i] = canvas.toDataURL("image/png");
+        snapshots[i] = await elementToPng(frameRef.current);
         setCapturedSnapshots((prev) => ({ ...prev, [i]: snapshots[i] }));
       } catch (error) {
         console.error(`Capture error for page ${i}:`, error);

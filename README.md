@@ -20,6 +20,7 @@ npm test && npm run typecheck && npm run lint
 | Marketing pages (server-rendered for SEO) | `src/app/page.tsx`, `src/app/pricing` |
 | Capture tool (client) | `src/components/MockupTool.tsx` |
 | Capture API (auth + monthly credits) | `src/app/api/capture`, `src/app/api/navigate`, `src/lib/firecrawl.ts` |
+| Device screen sizes and capture viewports | `src/lib/devices.ts` |
 | Sign-in (email magic link, Google) | `src/app/login`, `src/app/auth/*`, `src/proxy.ts` |
 | Plans and limits | `src/lib/plans.ts` |
 | Paddle checkout | `src/components/PricingPlans.tsx` |
