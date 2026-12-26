@@ -13,6 +13,7 @@ import { VideoMaker } from "@/components/VideoMaker";
 import { BriefCard } from "@/components/BriefCard";
 import type { Brief } from "@/lib/plan";
 import { cn } from "@/lib/utils";
+import { accountChanged, useAccount } from "@/hooks/use-account";
 import { useToast } from "@/hooks/use-toast";
 
 type Screenshots = { mobile?: string; tablet?: string; laptop?: string; desktop?: string };
@@ -23,6 +24,7 @@ type CaptureResponse = {
   error?: string;
   code?: string;
   url?: string;
+  watermark?: boolean;
   screenshots?: Screenshots;
   metadata?: { title?: string; description?: string } | null;
 };
@@ -53,6 +55,7 @@ async function postJson<T>(path: string, body: unknown): Promise<{ status: numbe
 export function MockupTool() {
   const { toast } = useToast();
   const router = useRouter();
+  const { account } = useAccount();
   const searchParams = useSearchParams();
   const initialUrl = searchParams.get("url") ?? "";
   const autoStarted = useRef(false);
@@ -65,6 +68,7 @@ export function MockupTool() {
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [siteMetadata, setSiteMetadata] = useState<{ title?: string; description?: string } | null>(null);
   const [screenshots, setScreenshots] = useState<Screenshots>({});
+  const [watermark, setWatermark] = useState(false);
   const [navigationPages, setNavigationPages] = useState<NavigationPage[]>([]);
   const [paywallReason, setPaywallReason] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -89,7 +93,7 @@ export function MockupTool() {
       try {
         const { status: code, data } = await postJson<AnalyzeResponse>("/api/analyze", { url: submittedUrl });
         if (code === 401) return signIn(submittedUrl);
-        if (code === 402) return setPaywallReason("You've used all your captures this month.");
+        if (code === 402) return setPaywallReason(data.error ?? "You've reached this month's limit.");
         if (code === 429) return void toast({ title: "Daily limit reached", description: data.error, variant: "destructive" });
         if (!data.success || !data.brief || !data.url) throw new Error(data.error || "We couldn't read that website.");
         setAnalysis({ url: data.url, brief: data.brief, pagesRead: data.pagesRead ?? 1 });
@@ -127,7 +131,7 @@ export function MockupTool() {
         }
         if (capture.status === 402) {
           setHasSubmitted(false);
-          setPaywallReason("You've used all your captures this month.");
+          setPaywallReason(capture.data.error ?? "You've reached this month's limit.");
           return;
         }
         if (!capture.data.success || !capture.data.screenshots) {
@@ -135,6 +139,8 @@ export function MockupTool() {
         }
 
         setScreenshots(capture.data.screenshots);
+        setWatermark(!!capture.data.watermark);
+        accountChanged();
         if (capture.data.metadata) setSiteMetadata(capture.data.metadata);
         setProgress(45);
         setStatus("Navigating through the site's pages...");
@@ -154,7 +160,7 @@ export function MockupTool() {
             pages.length > 1
               ? `Captured ${pages.length} pages. Open "Page Walkthrough" to export each page.`
               : upgradeForPages
-                ? "Home page captured. Upgrade to Starter to capture up to 5 pages as a walkthrough."
+                ? "Home page captured. The Launch pack and paid plans capture up to 5 pages."
                 : "Click 'Capture Snapshots' to create PNG mockups with device frames.",
         });
       } catch (error) {
@@ -261,6 +267,7 @@ export function MockupTool() {
               key={analysis.url}
               url={analysis.url}
               brief={analysis.brief}
+              account={account}
               onAuthRequired={() => signIn(analysis.url)}
               onLimit={(msg) => setPaywallReason(msg)}
             />
@@ -296,6 +303,7 @@ export function MockupTool() {
               siteUrl={analysis?.url ?? undefined}
               isCapturing={isCapturing}
               isLoading={isLoading}
+              watermark={watermark}
             />
           </section>
         </div>

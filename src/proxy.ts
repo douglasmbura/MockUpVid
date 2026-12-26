@@ -6,6 +6,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip static assets, images and the Paddle webhook (which must read the raw body untouched).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/paddle/webhook|.*\\.(?:png|jpg|jpeg|svg|webp|ico|xml|txt)$).*)"],
+  // Skip static assets, images and the Paystack webhook (which must read the raw body untouched).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/paystack/webhook|.*\\.(?:png|jpg|jpeg|svg|webp|ico|xml|txt)$).*)"],
 };

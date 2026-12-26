@@ -1,13 +1,30 @@
 "use client";
 
-import { OptionCard, StepHeading } from "@/components/video/shared";
+import { OptionCard, PlanBadge, StepHeading } from "@/components/video/shared";
 import { VIDEO_ASPECTS, VIDEO_STYLES, type VideoAspect, type VideoStyle, type VideoStyleOption } from "@/lib/videos";
 
-function StyleGrid({ title, styles, value, onChange }: { title?: string; styles: VideoStyleOption[]; value: VideoStyle; onChange: (s: VideoStyle) => void }) {
+function StyleGrid({
+  title,
+  badge,
+  styles,
+  value,
+  onChange,
+}: {
+  title?: string;
+  badge?: string;
+  styles: VideoStyleOption[];
+  value: VideoStyle;
+  onChange: (s: VideoStyle) => void;
+}) {
   if (!styles.length) return null;
   return (
     <div className="mb-6">
-      {title && <h4 className="text-sm font-medium mb-2">{title}</h4>}
+      {title && (
+        <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+          {title}
+          {badge && <PlanBadge>{badge}</PlanBadge>}
+        </h4>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3" role="radiogroup" aria-label={title ?? "Video style"}>
         {styles.map((s) => (
           <OptionCard key={s.id} name="video-style" label={`${s.name}: ${s.description}`} checked={value === s.id} onSelect={() => onChange(s.id)} className="p-2">
@@ -28,19 +45,24 @@ function StyleGrid({ title, styles, value, onChange }: { title?: string; styles:
 export function StyleStep({
   style,
   aspect,
+  premium,
   onStyle,
+  onLocked,
   onAspect,
 }: {
   style: VideoStyle;
   aspect: VideoAspect;
+  /** 3-D styles are included. */
+  premium: boolean;
   onStyle: (s: VideoStyle) => void;
+  onLocked: () => void;
   onAspect: (a: VideoAspect) => void;
 }) {
   const threeD = VIDEO_STYLES.filter((s) => s.group === "3d");
   return (
     <>
       <StepHeading title="How should it look?">Pick a look for your website, then the shape that fits where you&apos;ll post the video.</StepHeading>
-      <StyleGrid title={threeD.length ? "3-D devices" : undefined} styles={threeD} value={style} onChange={onStyle} />
+      <StyleGrid title={threeD.length ? "3-D devices" : undefined} badge={premium ? undefined : "Premium"} styles={threeD} value={style} onChange={premium ? onStyle : onLocked} />
       <StyleGrid title={threeD.length ? "Classic" : undefined} styles={VIDEO_STYLES.filter((s) => s.group !== "3d")} value={style} onChange={onStyle} />
       <h4 className="text-sm font-medium mb-2">Shape</h4>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Video shape">

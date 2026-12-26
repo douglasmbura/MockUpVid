@@ -5,7 +5,7 @@ import { createLaptop, createPhone, createStage, phoneShadow, type Laptop, type 
 import { drawLaptopScreen, drawPhoneScreen, loadPage, type Layer, type PageBitmap } from "./screens3d";
 import { devicesFor, introFrames, outroFrames, primaryPages } from "./timeline";
 import type { Aspect, TourPage, WalkthroughProps } from "./types";
-import { Captions, FONT, Soundtrack, Watermark, clamp, ease, useTour } from "./Walkthrough";
+import { BrandLogo, Captions, FONT, Soundtrack, Watermark, clamp, ease, useTour } from "./Walkthrough";
 
 type Style3D = "laptop3d" | "phone3d" | "duo3d";
 
@@ -200,7 +200,7 @@ export const Walkthrough3D: React.FC<WalkthroughProps> = (props) => {
 
       {props.audio && <Soundtrack audio={props.audio} />}
       {props.audio?.captions && <Captions audio={props.audio} aspect={aspect} />}
-      {watermark && <Watermark dark={false} />}
+      {props.logo ? <BrandLogo src={props.logo} /> : watermark && <Watermark dark={false} />}
     </AbsoluteFill>
   );
 };

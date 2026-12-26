@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getAccountSummary } from "@/lib/account";
+import { cardCurrency } from "@/lib/paystack";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +12,11 @@ export async function GET() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ user: null });
+  if (!user) return NextResponse.json({ user: null, cardCurrency: cardCurrency() });
 
-  const account = await getAccountSummary(supabase, user.id);
-  return NextResponse.json({ user: { id: user.id, email: user.email }, account });
+  const account = await getAccountSummary(createAdminClient(), user.id).catch((err) => {
+    console.error("account summary failed", err);
+    return null;
+  });
+  return NextResponse.json({ user: { id: user.id, email: user.email }, account, cardCurrency: cardCurrency() });
 }

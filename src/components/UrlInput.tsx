@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Globe, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AUTH_ENABLED } from "@/lib/features";
+import { PLANS } from "@/lib/plans";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -89,7 +90,7 @@ export const UrlInput = ({ onSubmit, isLoading, initialUrl = "" }: UrlInputProps
       </form>
       
       <p className="text-center text-sm text-muted-foreground mt-4">
-        {AUTH_ENABLED ? "Free plan: 3 captures a month. No credit card needed." : "We'll read your site first. Then you choose screenshots or a video. Free, no sign-up."}
+        {AUTH_ENABLED ? `Free plan: ${PLANS.free.screenshots} website screenshots and ${PLANS.free.videos} video a month. No card needed.` : "We'll read your site first. Then you choose screenshots or a video. Free, no sign-up."}
       </p>
     </motion.div>
   );

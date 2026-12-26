@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Easing, Html5Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Html5Audio, Img, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { BrowserWindow, Cursor, Phone } from "./Devices";
 import { buildSegments, duckAmount, introFrames, outroFrames, type Segment } from "./timeline";
 import type { Timing, TourPage, VideoAudio, WalkthroughProps } from "./types";
@@ -105,6 +105,13 @@ export const Watermark: React.FC<{ dark: boolean }> = ({ dark }) => (
     }}
   >
     Made with MockupVid
+  </div>
+);
+
+/** The customer's logo, on white so that any logo can be read on any background. */
+export const BrandLogo: React.FC<{ src: string }> = ({ src }) => (
+  <div style={{ position: "absolute", right: 36, bottom: 32, padding: "12px 18px", borderRadius: 18, background: "rgba(255,255,255,0.94)", zIndex: 50, display: "flex" }}>
+    <Img src={src} style={{ height: 56, maxWidth: 260, objectFit: "contain" }} />
   </div>
 );
 
@@ -279,7 +286,7 @@ export const Walkthrough: React.FC<WalkthroughProps> = (props) => {
 
       {props.audio && <Soundtrack audio={props.audio} />}
       {props.audio?.captions && <Captions audio={props.audio} aspect={aspect} />}
-      {watermark && <Watermark dark={dark} />}
+      {props.logo ? <BrandLogo src={props.logo} /> : watermark && <Watermark dark={dark} />}
     </AbsoluteFill>
   );
 };

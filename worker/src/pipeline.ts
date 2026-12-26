@@ -17,6 +17,8 @@ export type JobInput = {
   style: VideoStyle;
   aspect: Aspect;
   watermark: boolean;
+  /** The customer's logo (Premium), uploaded through the app. */
+  logo_url?: string | null;
   /** Voice id from src/voices.ts, or null for no voice-over. */
   voice?: string | null;
   /** Music track id from the library, or null for no music. */
@@ -60,6 +62,19 @@ async function toTourPages(pages: CapturedPage[], base: string, maxWidth?: numbe
       };
     }),
   );
+}
+
+/** Copies the logo into the job folder. A logo that can't be read is left out; the video still gets made. */
+async function saveLogo(url: string, dir: string, base: string): Promise<string | undefined> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await sharp(Buffer.from(await res.arrayBuffer())).trim().resize({ width: 780, height: 224, fit: "inside" }).png().toFile(join(dir, "logo.png"));
+    return `${base}/logo.png`;
+  } catch (err) {
+    console.warn("logo skipped:", err instanceof Error ? err.message : err);
+    return undefined;
+  }
 }
 
 const framesOf = (s: SpokenLine) => Math.ceil(s.seconds * FPS);
@@ -112,6 +127,7 @@ export async function runJob(job: JobInput, upload: Uploader, progress: Progress
       style: job.style,
       aspect: job.aspect,
       watermark: job.watermark,
+      logo: job.logo_url ? await saveLogo(job.logo_url, dir, base) : undefined,
       desktop: await toTourPages(desktop, base, is3d(job.style) ? WIDTH_3D.desktop : undefined),
       mobile: await toTourPages(mobile, base, is3d(job.style) ? WIDTH_3D.mobile : undefined),
     };

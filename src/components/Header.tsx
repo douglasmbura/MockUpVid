@@ -9,6 +9,7 @@ import { AUTH_ENABLED } from "@/lib/features";
 
 export const Header = () => {
   const { user, account, loading } = useAccount();
+  const videosLeft = account ? Math.max(0, account.videos.limit - account.videos.used) + account.pack.videos : 0;
 
   return (
     <header className="relative z-10">
@@ -39,7 +40,7 @@ export const Header = () => {
               <>
                 {account && (
                   <span className="hidden md:inline text-xs text-muted-foreground">
-                    {PLANS[account.plan].name} · {account.used}/{account.plan === "premium" ? "∞" : account.limit} this month
+                    {PLANS[account.plan].name}, {videosLeft} {videosLeft === 1 ? "video" : "videos"} left
                   </span>
                 )}
                 <Button asChild variant="outline" size="sm" className="border-primary/40 hover:bg-primary/10">

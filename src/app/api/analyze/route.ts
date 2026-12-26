@@ -9,7 +9,8 @@ export const maxDuration = 180;
 
 /**
  * Reads a website and returns a brief of what the business is about.
- * Uses one capture credit, which also covers the first screenshots or video made from it.
+ * Free for signed-in users with something left to make, up to a daily limit. For guests it uses one
+ * capture, which also covers the first screenshots or video made from it.
  */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
