@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_SITE_URL:
       env("NEXT_PUBLIC_SITE_URL") ||
       (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
-      "https://mock-up-vid-f8gw.vercel.app",
+      "https://mock-up-vid.vercel.app",
   },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],

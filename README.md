@@ -61,7 +61,7 @@ To require sign-in and turn plans and payments on, set `NEXT_PUBLIC_AUTH_ENABLED
    `https://<domain>/auth/callback` to redirect URLs. Enable Google under Providers if you want Google sign-in.
 3. **Vercel env vars:** set everything in `.env.example` (`NEXT_PUBLIC_*` names take priority over the old `VITE_*` ones).
    Set the Vercel framework preset to **Next.js**.
-4. **Paystack:** run `20261226100000_paystack_plans.sql`. Set `PAYSTACK_SECRET_KEY` and `PAYSTACK_WEBHOOK_SECRET`
+4. **Paystack:** run `20261226100000_paystack_plans.sql`. Set `PAYSTACK_SECRET_KEY` (and, if you generated one, `PAYSTACK_WEBHOOK_SECRET`)
    in Vercel, and `https://<domain>/api/paystack/webhook` as the webhook URL in Paystack. Do this with test keys first,
    then with live keys. The app creates the four subscription plans in Paystack by itself. Dollar prices need
    [international payments](https://support.paystack.com/en/articles/2130690) approved by Paystack; until then set
