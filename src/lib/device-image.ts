@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { DeviceColorTheme } from "@/components/DeviceColorPicker";
 import type { DeviceType } from "@/lib/devices";
-import { elementToPng } from "@/lib/export-png";
+import { addMark, elementToPng } from "@/lib/export-png";
 
 export type DeviceAngle = "left" | "front" | "right";
 
@@ -54,7 +54,19 @@ const toDataUrl = (blob: Blob) =>
   });
 
 /** Transparent high-resolution PNG of a device; a picture of the flat frame on the page when 3-D isn't available. */
-export async function deviceToPng(element: HTMLElement, type: DeviceType, src: string | undefined, theme: DeviceColorTheme, angle: DeviceAngle): Promise<string> {
+export async function deviceToPng(
+  element: HTMLElement,
+  type: DeviceType,
+  src: string | undefined,
+  theme: DeviceColorTheme,
+  angle: DeviceAngle,
+  watermark = false,
+): Promise<string> {
+  const png = await drawDevice(element, type, src, theme, angle);
+  return watermark ? addMark(png) : png;
+}
+
+async function drawDevice(element: HTMLElement, type: DeviceType, src: string | undefined, theme: DeviceColorTheme, angle: DeviceAngle): Promise<string> {
   if (src) {
     try {
       return await toDataUrl(await draw(type, src, theme, angle, EXPORT_PX));

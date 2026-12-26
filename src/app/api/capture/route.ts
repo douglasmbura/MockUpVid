@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { captureDevices } from "@/lib/firecrawl";
 import { isBlockedUrl, normalizePublicUrl } from "@/lib/url";
 import { jsonError } from "@/lib/api-errors";
-import { chargeCapture } from "@/lib/credits";
+import { chargeScreenshots } from "@/lib/credits";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /**
  * Captures device screenshots for a URL.
- * Sign-in on: requires a user and uses one monthly plan credit. Sign-in off: guest daily limits.
+ * Sign-in on: requires a user and uses one of their screenshots. Sign-in off: guest daily limits.
  */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   if (!url) return jsonError(400, "Enter a valid public website URL.");
   if (isBlockedUrl(url)) return jsonError(403, "This website can't be captured.");
 
-  const charged = await chargeCapture(request, url);
+  const charged = await chargeScreenshots(request, url);
   if ("response" in charged) return charged.response;
   const { credit } = charged;
 
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       console.error("capture returned no screenshots", url, result.errors);
       return jsonError(502, detail ? `Capture failed: ${detail}` : "We couldn't load that website. Check the URL and try again.");
     }
-    return NextResponse.json({ success: true, url, ...result, usage: credit.usage });
+    return NextResponse.json({ success: true, url, ...result, watermark: credit.watermark });
   } catch (err) {
     console.error("capture failed", err);
     await credit.refund();

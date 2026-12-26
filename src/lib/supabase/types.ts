@@ -1,59 +1,55 @@
+import type { Cycle, PaidPlanId, PlanId, Product } from "@/lib/plans";
+
 // Hand-written to match supabase/migrations. Regenerate with `supabase gen types typescript` once linked.
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
-type PlanColumn = "free" | "starter" | "premium";
+type Timestamps = { created_at: string; updated_at: string };
 
 export type Database = {
   public: {
     Tables: {
       profiles: {
-        Row: {
+        Row: Timestamps & {
           id: string;
           email: string | null;
-          plan: PlanColumn;
-          paddle_customer_id: string | null;
-          created_at: string;
-          updated_at: string;
+          /** A plan given by hand; paid plans come from `payments`. */
+          plan: PlanId;
+          custom_videos: number | null;
+          custom_screenshots: number | null;
+          paystack_customer_code: string | null;
+          logo_url: string | null;
         };
-        Insert: {
-          id: string;
-          email?: string | null;
-          plan?: PlanColumn;
-          paddle_customer_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
+        Insert: { id: string };
+        Update: Partial<Database["public"]["Tables"]["profiles"]["Row"]>;
         Relationships: [];
       };
-      subscriptions: {
+      payments: {
         Row: {
-          id: string;
-          user_id: string;
-          paddle_customer_id: string | null;
-          status: string;
-          plan: "starter" | "premium";
-          price_id: string | null;
-          current_period_end: string | null;
-          scheduled_change: Json | null;
-          last_event_at: string;
+          reference: string;
+          user_id: string | null;
+          email: string;
+          product: Product;
+          cycle: Cycle | null;
+          renews: boolean;
+          amount: number;
+          currency: string;
+          status: "pending" | "paid" | "refunded" | "mismatch";
+          pack_videos: number;
+          pack_screenshots: number;
+          period_start: string | null;
+          period_end: string | null;
+          paid_at: string | null;
           created_at: string;
-          updated_at: string;
         };
-        Insert: {
-          id: string;
-          user_id: string;
-          paddle_customer_id?: string | null;
-          status: string;
-          plan: "starter" | "premium";
-          price_id?: string | null;
-          current_period_end?: string | null;
-          scheduled_change?: Json | null;
-          last_event_at: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["subscriptions"]["Insert"]>;
+        Insert: Pick<Database["public"]["Tables"]["payments"]["Row"], "reference" | "email" | "product" | "amount" | "currency"> &
+          Partial<Database["public"]["Tables"]["payments"]["Row"]>;
+        Update: Partial<Database["public"]["Tables"]["payments"]["Row"]>;
+        Relationships: [];
+      };
+      paystack_subscriptions: {
+        Row: Timestamps & { code: string; user_id: string; plan: PaidPlanId; cycle: Cycle; status: string };
+        Insert: { code: string; user_id: string; plan: PaidPlanId; cycle: Cycle; status?: string; created_at?: string };
+        Update: Partial<Database["public"]["Tables"]["paystack_subscriptions"]["Row"]>;
         Relationships: [];
       };
       render_jobs: {
@@ -82,6 +78,9 @@ export type Database = {
           music: string | null;
           captions: boolean;
           script: Json | null;
+          priority: number;
+          logo_url: string | null;
+          usage_event_id: number | null;
         };
         Insert: {
           url: string;
@@ -96,6 +95,9 @@ export type Database = {
           visitor_hash?: string | null;
           status?: string;
           is_public?: boolean;
+          priority?: number;
+          logo_url?: string | null;
+          usage_event_id?: number | null;
         };
         Update: Partial<Database["public"]["Tables"]["render_jobs"]["Row"]>;
         Relationships: [];
@@ -135,8 +137,8 @@ export type Database = {
         Relationships: [];
       };
       usage_events: {
-        Row: { id: number; user_id: string; kind: string; url: string; created_at: string };
-        Insert: { user_id: string; kind?: string; url: string; created_at?: string };
+        Row: { id: number; user_id: string; kind: string; url: string; units: number; source: string; created_at: string };
+        Insert: { user_id: string; kind?: string; url: string; units?: number; source?: string; created_at?: string };
         Update: Partial<Database["public"]["Tables"]["usage_events"]["Insert"]>;
         Relationships: [];
       };
@@ -147,8 +149,9 @@ export type Database = {
         Args: { p_visitor_hash: string; p_url: string; p_per_visitor: number; p_total: number };
         Returns: Json;
       };
-      consume_capture: {
-        Args: { p_user_id: string; p_url: string; p_limit: number };
+      usage_summary: { Args: { p_user_id: string; p_since: string }; Returns: Json };
+      consume_usage: {
+        Args: { p_user_id: string; p_kind: string; p_url: string; p_units: number; p_since: string; p_limit: number; p_sources: string[] };
         Returns: Json;
       };
     };

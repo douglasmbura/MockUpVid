@@ -1,49 +1,49 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { PlanId } from "@/lib/plans";
+import type { AccountSummary, Currency } from "@/lib/plans";
 
+type AccountData = {
+  user: { id: string; email?: string } | null;
+  account?: AccountSummary | null;
+  /** Currency for card payments. */
+  cardCurrency?: Currency;
+};
 export type AccountState = {
   loading: boolean;
-  user: { id: string; email?: string } | null;
-  account: { plan: PlanId; used: number; limit: number } | null;
-  refresh: () => Promise<void>;
+  user: AccountData["user"];
+  account: AccountSummary | null;
+  cardCurrency: Currency;
 };
 
-async function fetchAccount() {
-  try {
-    const res = await fetch("/api/account", { cache: "no-store" });
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
+const CHANGED = "mockupvid:account-changed";
+/** Call after something used up a video or screenshot, so every counter on the page updates. */
+export const accountChanged = () => window.dispatchEvent(new Event(CHANGED));
 
 /** Signed-in user, plan and monthly usage for client components. */
 export function useAccount(): AccountState {
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<AccountState["user"]>(null);
-  const [account, setAccount] = useState<AccountState["account"]>(null);
+  const [data, setData] = useState<AccountData | null>(null);
 
-  const apply = useCallback((data: { user?: AccountState["user"]; account?: AccountState["account"] } | null) => {
-    setUser(data?.user ?? null);
-    setAccount(data?.account ?? null);
+  const load = useCallback(async (isStale: () => boolean) => {
+    const next = await fetch("/api/account", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<AccountData>) : null))
+      .catch(() => null);
+    if (isStale()) return;
+    setData((old) => next ?? old);
     setLoading(false);
   }, []);
 
-  const refresh = useCallback(async () => {
-    apply(await fetchAccount());
-  }, [apply]);
-
   useEffect(() => {
-    let cancelled = false;
-    fetchAccount().then((data) => {
-      if (!cancelled) apply(data);
-    });
+    let gone = false;
+    const refresh = () => void load(() => gone);
+    refresh();
+    window.addEventListener(CHANGED, refresh);
     return () => {
-      cancelled = true;
+      gone = true;
+      window.removeEventListener(CHANGED, refresh);
     };
-  }, [apply]);
+  }, [load]);
 
-  return { loading, user, account, refresh };
+  return { loading, user: data?.user ?? null, account: data?.account ?? null, cardCurrency: data?.cardCurrency ?? "USD" };
 }

@@ -3,7 +3,7 @@ import { Camera, Clapperboard, Globe, Layers, Sparkles } from "lucide-react";
 import { FeatureCard } from "@/components/FeatureCard";
 import { MockupTool } from "@/components/MockupTool";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
-import { PLANS, PLAN_ORDER } from "@/lib/plans";
+import { PLANS, PRICES, productName } from "@/lib/plans";
 import { AUTH_ENABLED } from "@/lib/features";
 
 const features = [
@@ -37,7 +37,7 @@ const faqs = [
   {
     q: "Is MockupVid free?",
     a: AUTH_ENABLED
-      ? `Yes. The Free plan includes ${PLANS.free.monthlyCaptures} captures each month with PNG export. Paid plans add more captures and multi-page walkthroughs.`
+      ? `Yes. The Free plan includes ${PLANS.free.screenshots} website screenshots and one 15-second video each month, with a small MockupVid mark. Paid plans remove the mark, raise the limits and add longer videos.`
       : "Yes. You can capture websites, generate device mockups and export PNGs for free, with no sign-up.",
   },
   {
@@ -68,12 +68,10 @@ const jsonLd = {
       applicationCategory: "DesignApplication",
       operatingSystem: "Web",
       description: SITE_DESCRIPTION,
-      offers: PLAN_ORDER.map((id) => ({
-        "@type": "Offer",
-        name: PLANS[id].name,
-        price: String(PLANS[id].price),
-        priceCurrency: "USD",
-      })),
+      offers: [
+        { name: PLANS.free.name, price: 0 },
+        ...(["pack", "standard", "premium"] as const).map((id) => ({ name: productName(id), price: PRICES[id].monthly.USD })),
+      ].map(({ name, price }) => ({ "@type": "Offer", name, price: String(price), priceCurrency: "USD" })),
     },
     {
       "@type": "FAQPage",

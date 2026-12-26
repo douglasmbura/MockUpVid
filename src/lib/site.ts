@@ -1,4 +1,4 @@
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://mock-up-vid-f8gw.vercel.app").replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://mock-up-vid.vercel.app").replace(/\/$/, "");
 export const SITE_NAME = "MockupVid";
 export const SITE_TAGLINE = "Website to Video Walkthrough and Mockup Generator";
 export const SITE_DESCRIPTION =

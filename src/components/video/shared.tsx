@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { Lock, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** One shared audio element for previews, so starting a sample stops the one before. */
@@ -93,5 +93,15 @@ export function StepHeading({ title, children }: { title: string; children: Reac
       <h3 className="text-lg font-semibold">{title}</h3>
       <p className="text-sm text-muted-foreground mt-1 max-w-2xl">{children}</p>
     </div>
+  );
+}
+
+/** Marks an option that needs a paid plan. */
+export function PlanBadge({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-primary/50 px-2 py-0.5 text-xs font-normal text-primary">
+      <Lock className="w-3 h-3" aria-hidden />
+      {children}
+    </span>
   );
 }

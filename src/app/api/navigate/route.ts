@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { capturePages, crawlPages } from "@/lib/firecrawl";
 import { isBlockedUrl, isSameSite, normalizePublicUrl } from "@/lib/url";
@@ -15,7 +16,7 @@ export const maxDuration = 90;
  * Crawls a few pages of a site for the walkthrough view. Only allowed for a URL the caller
  * captured in the last 15 minutes, so it is covered by that capture's credit.
  * With `device` ("mobile" or "tablet") and `pages`, captures those pages in that device's layout instead of crawling.
- * Sign-in on: paid plans only. Sign-in off: available to guests.
+ * Sign-in on: paid plans and Launch packs only. Sign-in off: available to guests.
  */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -38,19 +39,21 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser();
     if (!user) return jsonError(401, "Sign in to capture a website.", { code: "auth_required" });
 
-    const account = await getAccountSummary(supabase, user.id);
-    if (!canNavigate(account.plan)) {
-      return jsonError(402, "Multi-page walkthroughs are available on Starter and Premium.", { code: "upgrade_required" });
-    }
-
-    const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-    const { count } = await supabase
+    const admin = createAdminClient();
+    const { data: event } = await admin
       .from("usage_events")
-      .select("id", { count: "exact", head: true })
+      .select("source")
       .eq("user_id", user.id)
+      .eq("kind", "screenshot")
       .eq("url", url)
-      .gte("created_at", since);
-    if (!count) return jsonError(403, "Capture this website first.");
+      .gte("created_at", new Date(Date.now() - 15 * 60 * 1000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!event) return jsonError(403, "Capture this website first.");
+    if (event.source !== "pack" && !canNavigate((await getAccountSummary(admin, user.id)).plan)) {
+      return jsonError(402, "Screenshots of more pages come with the Launch pack, Standard and Premium.", { code: "upgrade_required" });
+    }
   } else if (!(await guestRecentlyCaptured(visitorHash(request), url))) {
     return jsonError(403, "Capture this website first.");
   }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { AUTH_ENABLED } from "@/lib/features";
+import { cardCurrency } from "@/lib/paystack";
 import { firecrawlStatus } from "@/lib/firecrawl";
 
 export const runtime = "nodejs";
@@ -99,6 +101,19 @@ export async function GET() {
     }
   }
 
-  const ok = firecrawl.ok && env.supabaseUrl && env.supabaseServiceKey && Object.values(tables).every((v) => v === "ok");
-  return NextResponse.json({ ok, env, firecrawl, tables, worker, music }, { headers: { "cache-control": "no-store" } });
+  // Only matters once sign-in, and with it the paid plans, is switched on.
+  let billing: Record<string, unknown> = { status: "off: set NEXT_PUBLIC_AUTH_ENABLED=true to sell plans" };
+  if (AUTH_ENABLED) {
+    const key = process.env.PAYSTACK_SECRET_KEY;
+    const problems = [];
+    if (!key) problems.push("PAYSTACK_SECRET_KEY is not set");
+    if (env.supabaseUrl && env.supabaseServiceKey) {
+      const { error } = await createAdminClient().from("payments").select("*", { count: "exact", head: true });
+      if (error) problems.push("run supabase/migrations/20261226100000_paystack_plans.sql");
+    }
+    billing = { status: problems.join("; ") || "ok", mode: !key ? null : key.startsWith("sk_live_") ? "live" : "test", cardCurrency: cardCurrency() };
+  }
+
+  const ok = firecrawl.ok && env.supabaseUrl && env.supabaseServiceKey && Object.values(tables).every((v) => v === "ok") && (!AUTH_ENABLED || billing.status === "ok");
+  return NextResponse.json({ ok, env, firecrawl, tables, worker, music, billing }, { headers: { "cache-control": "no-store" } });
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clapperboard, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { accountChanged } from "@/hooks/use-account";
 import { useToast } from "@/hooks/use-toast";
 import { useVideoJob } from "@/hooks/use-video-job";
 import { Turnstile, turnstileEnabled } from "@/components/Turnstile";
@@ -14,8 +15,10 @@ import { ScriptStep, type ScriptState } from "@/components/video/ScriptStep";
 import { StyleStep } from "@/components/video/StyleStep";
 import { VoiceStep } from "@/components/video/VoiceStep";
 import { StepHeading } from "@/components/video/shared";
+import { AUTH_ENABLED } from "@/lib/features";
 import type { MusicTrack } from "@/lib/music";
 import { DEFAULT_LENGTH, estimateSeconds, fitsLength, lengthOf, type Brief, type Scene, type VideoLength } from "@/lib/plan";
+import { FREE_LENGTH, hasPremiumExtras, isPremiumStyle, videoUnits, type AccountSummary } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 import { VIDEO_ASPECTS, VIDEO_STYLES, type VideoAspect, type VideoStyle } from "@/lib/videos";
 import { VOICES } from "@/lib/voices";
@@ -36,20 +39,28 @@ const NO_SCRIPT: ScriptState = { scenes: null, loading: false, error: null };
 export function VideoMaker({
   url,
   brief,
+  account,
   onAuthRequired,
   onLimit,
 }: {
   url: string;
   brief: Brief;
+  account: AccountSummary | null;
   onAuthRequired?: () => void;
   onLimit?: (msg: string) => void;
 }) {
   const { toast } = useToast();
   const [step, setStep] = useState<StepId>("style");
   const [reached, setReached] = useState(0);
-  const [style, setStyle] = useState<VideoStyle>(VIDEO_STYLES[0].id);
+  // Guests can use everything; accounts get what their plan includes. The server checks again.
+  const premium = !AUTH_ENABLED || (!!account && hasPremiumExtras(account.plan));
+  const allLengths = !AUTH_ENABLED || (!!account && (account.plan !== "free" || account.pack.videos > 0));
+  const [pickedStyle, setStyle] = useState<VideoStyle | null>(null);
+  const style = pickedStyle ?? (premium ? VIDEO_STYLES[0] : (VIDEO_STYLES.find((s) => !isPremiumStyle(s.id)) ?? VIDEO_STYLES[0])).id;
   const [aspect, setAspect] = useState<VideoAspect>("16:9");
-  const [lengthSec, setLengthSec] = useState<VideoLength>(DEFAULT_LENGTH);
+  const [pickedLength, setLengthSec] = useState<VideoLength | null>(null);
+  const lengthSec = pickedLength ?? (allLengths ? DEFAULT_LENGTH : FREE_LENGTH);
+  const [useLogo, setUseLogo] = useState(true);
   // One script per summary and length, so going back and forth never loses edits.
   const [scripts, setScripts] = useState<Record<string, ScriptState>>({});
   const requested = useRef(new Set<string>());
@@ -126,13 +137,14 @@ export function VideoMaker({
       const res = await fetch("/api/videos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, style, aspect, name: brief.name, lengthSec, scenes, pages: brief.pages.map((p) => p.url), voice, music, captions, turnstileToken: token }),
+        body: JSON.stringify({ url, style, aspect, name: brief.name, lengthSec, scenes, pages: brief.pages.map((p) => p.url), voice, music, captions, logo: useLogo, turnstileToken: token }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) return onAuthRequired?.();
       if (res.status === 402) return onLimit?.(data.error);
       if (!res.ok) throw new Error(data.error || "Could not start your video.");
       setJobId(data.id);
+      accountChanged();
     } catch (err) {
       toast({ title: "Video not started", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
     } finally {
@@ -140,6 +152,7 @@ export function VideoMaker({
     }
   };
 
+  const videosLeft = account ? Math.max(0, account.videos.limit - account.videos.used) + account.pack.videos : 0;
   const busy = starting || (!!job && job.status !== "done" && job.status !== "failed") || (!!jobId && !job);
   const track = tracks?.find((t) => t.id === music);
   const styleOption = VIDEO_STYLES.find((s) => s.id === style);
@@ -214,8 +227,15 @@ export function VideoMaker({
             </p>
           )}
 
-          {step === "style" && <StyleStep style={style} aspect={aspect} onStyle={setStyle} onAspect={setAspect} />}
-          {step === "length" && <LengthStep value={lengthSec} onChange={setLengthSec} />}
+          {step === "style" && <StyleStep style={style} aspect={aspect} premium={premium} onStyle={setStyle} onLocked={() => onLimit?.("3-D video styles are part of Premium.")} onAspect={setAspect} />}
+          {step === "length" && (
+            <LengthStep
+              value={lengthSec}
+              allLengths={allLengths}
+              onChange={setLengthSec}
+              onLocked={(sec) => onLimit?.(`${sec}-second videos come with the Launch pack, Standard and Premium.`)}
+            />
+          )}
           {step === "script" &&
             (voice === null ? (
               <>
@@ -274,6 +294,18 @@ export function VideoMaker({
                   </div>
                 ))}
               </dl>
+              {premium && account?.logoUrl && (
+                <label className="mt-4 flex w-fit cursor-pointer items-center gap-3 text-sm">
+                  <input type="checkbox" checked={useLogo} onChange={(e) => setUseLogo(e.target.checked)} className="h-4 w-4 accent-[hsl(var(--primary))]" />
+                  <img src={account.logoUrl} alt="" className="h-8 max-w-24 rounded bg-white object-contain p-1" />
+                  Show your logo on the video
+                </label>
+              )}
+              {account && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  This uses {videoUnits(lengthSec)} of the {videosLeft} {videosLeft === 1 ? "video" : "videos"} you have left.
+                </p>
+              )}
               <Turnstile onToken={onToken} />
             </>
           )}

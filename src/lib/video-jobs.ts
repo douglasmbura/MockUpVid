@@ -10,18 +10,18 @@ export async function getVideoJob(id: string): Promise<VideoJob | null> {
   const admin = createAdminClient();
   const { data } = await admin
     .from("render_jobs")
-    .select("id, url, style, aspect, status, progress, stage, error, title, outputs, watermark, voice, music, is_public, created_at")
+    // Everything, because `priority` only exists once the pricing migration has run.
+    .select("*")
     .eq("id", id)
     .maybeSingle();
   if (!data || !data.is_public) return null;
 
   let queuePosition: number | undefined;
   if (data.status === "queued") {
-    const { count } = await admin
-      .from("render_jobs")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "queued")
-      .lt("created_at", data.created_at);
+    const ahead = admin.from("render_jobs").select("id", { count: "exact", head: true }).eq("status", "queued");
+    const { count } = await (data.priority === undefined
+      ? ahead.lt("created_at", data.created_at)
+      : ahead.or(`priority.gt.${data.priority},and(priority.eq.${data.priority},created_at.lt."${data.created_at}")`));
     queuePosition = (count ?? 0) + 1;
   }
 

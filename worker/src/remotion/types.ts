@@ -36,6 +36,8 @@ export type WalkthroughProps = {
   style: VideoStyle;
   aspect: Aspect;
   watermark: boolean;
+  /** The customer's own logo, shown in the corner instead of the mark. */
+  logo?: string;
   desktop: TourPage[];
   mobile: TourPage[];
   audio?: VideoAudio;

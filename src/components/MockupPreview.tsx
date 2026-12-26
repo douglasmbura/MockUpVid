@@ -35,6 +35,8 @@ interface MockupPreviewProps {
   siteUrl?: string;
   isCapturing?: boolean;
   isLoading?: boolean;
+  /** Put the MockupVid mark on exported images (Free plan). */
+  watermark?: boolean;
   onCaptureComplete?: (snapshots: Record<string, string>) => void;
 }
 
@@ -43,7 +45,7 @@ export interface MockupPreviewHandle {
 }
 
 export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>(
-  ({ screenshots, navigationFrames = [], navigationPages = [], siteUrl, isCapturing, isLoading, onCaptureComplete }, ref) => {
+  ({ screenshots, navigationFrames = [], navigationPages = [], siteUrl, isCapturing, isLoading, watermark, onCaptureComplete }, ref) => {
     const { toast } = useToast();
     const [colorTheme, setColorTheme] = useState<DeviceColorTheme>("space-gray");
     const [angle, setAngle] = useState<DeviceAngle>("right");
@@ -66,7 +68,7 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
         if (!element) continue;
 
         try {
-          snapshots[type] = await deviceToPng(element, type, screenshots[type], colorTheme, angle);
+          snapshots[type] = await deviceToPng(element, type, screenshots[type], colorTheme, angle, watermark);
         } catch (error) {
           console.error(`Snapshot capture error for ${type}:`, error);
         }
@@ -182,11 +184,11 @@ export const MockupPreview = forwardRef<MockupPreviewHandle, MockupPreviewProps>
 
     const renderCarousel = (type: DeviceType) => {
       if (type === "laptop" || type === "desktop") {
-        return <NavigationCarousel pages={effectiveNavigationPages} colorTheme={colorTheme} angle={angle} deviceType={type} />;
+        return <NavigationCarousel pages={effectiveNavigationPages} colorTheme={colorTheme} angle={angle} deviceType={type} watermark={watermark} />;
       }
       const entry = getDevicePages(type);
       if (entry?.status === "ready") {
-        return <NavigationCarousel pages={entry.pages} colorTheme={colorTheme} angle={angle} deviceType={type} />;
+        return <NavigationCarousel pages={entry.pages} colorTheme={colorTheme} angle={angle} deviceType={type} watermark={watermark} />;
       }
       if (entry?.status === "failed") {
         return (

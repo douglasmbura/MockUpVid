@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isBlockedUrl, normalizePublicUrl } from "@/lib/url";
 import { jsonError } from "@/lib/api-errors";
-import { chargeCapture } from "@/lib/credits";
+import { chargeVideo } from "@/lib/credits";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { isVideoAspect, isVideoStyle } from "@/lib/videos";
 import { isVoiceId } from "@/lib/voices";
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const { count: queued } = await admin.from("render_jobs").select("id", { count: "exact", head: true }).eq("status", "queued");
   if ((queued ?? 0) >= MAX_QUEUE) return jsonError(503, "We're rendering a lot of videos right now. Please try again in a few minutes.");
 
-  const charged = await chargeCapture(request, url);
+  const charged = await chargeVideo(request, url, { lengthSec, style });
   if ("response" in charged) return charged.response;
   const { credit } = charged;
 
@@ -65,10 +65,13 @@ export async function POST(request: Request) {
     return jsonError(429, "You already have videos rendering. Please wait for them to finish.");
   }
 
-  const watermark = credit.plan === "guest" || credit.plan === "free";
+  // Only sent for signed-in users, so guest mode keeps working before the pricing migration is run.
+  const planFields = credit.userId
+    ? { priority: credit.premium ? 10 : 0, logo_url: credit.premium && body?.logo !== false ? credit.logoUrl : null, usage_event_id: credit.eventId }
+    : {};
   const { data, error } = await admin
     .from("render_jobs")
-    .insert({ url, style, aspect, watermark, voice, music, captions, script, user_id: credit.userId, visitor_hash: credit.visitor })
+    .insert({ url, style, aspect, watermark: credit.watermark, voice, music, captions, script, user_id: credit.userId, visitor_hash: credit.visitor, ...planFields })
     .select("id")
     .single();
   if (error || !data) {
@@ -76,5 +79,5 @@ export async function POST(request: Request) {
     await credit.refund();
     return jsonError(500, "Could not start your video. Please try again.");
   }
-  return NextResponse.json({ success: true, id: data.id, usage: credit.usage });
+  return NextResponse.json({ success: true, id: data.id });
 }
